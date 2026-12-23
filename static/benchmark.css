@@ -1,0 +1,32 @@
+#view_benchmark { color:#17374b; font-variant-numeric:tabular-nums; }
+.bm-controls,#bmDims,.bm-controls label { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.bm-controls { margin-top:14px; gap:12px; }
+#bmDims { gap:2px; margin-right:auto; padding:3px; border-radius:7px; background:#dfe8ef; }
+#bmDims button { padding:7px 21px; cursor:pointer; background:none; border:0; font:600 13px var(--sans); color:#42596c; }
+#bmDims button[aria-pressed="true"] { color:#fff; background:#0a516b; border-radius:5px; }
+#bmDims button:hover:not([aria-pressed="true"]) { color:#07577b; }
+#bmBase { max-width:285px; }
+#view_benchmark .cq-wrap { max-height:355px; }
+#view_benchmark .cq-wrap th { z-index:1; }
+#view_benchmark .cq-wrap td { padding:10px 13px; }
+#view_benchmark .cq-wrap small { display:block; margin-top:3px; font-size:11px; color:#5b7082; }
+#view_benchmark h3 span { font-size:12px; font-weight:400; color:#516479; }
+#view_benchmark tr[data-group] { cursor:pointer; }
+#view_benchmark .bm-selected { background:#e9f5fc; box-shadow:inset 3px 0 #0876a3; }
+#bmDetail .cq-kpis { padding:4px 14px 0; }
+#bmDetail .cq-kpis strong { font-size:22px; }
+.bm-tag { color:#07577b; background:#d6eef8; border-radius:4px; padding:3px 7px; }
+.bm-delta { display:flex; align-items:center; gap:8px; justify-content:flex-end; color:#405566; }
+.bm-delta b { min-width:58px; text-align:right; }
+.bm-delta div { position:relative; width:clamp(80px,11vw,185px); height:9px; background:#e8edf2; }
+.bm-delta div:after { content:""; position:absolute; width:1px; left:50%; top:-3px; bottom:-3px; background:#738699; }
+.bm-delta i { position:absolute; top:0; bottom:0; background:currentColor; }
+.bm-better { color:#04796a; }
+.bm-worse { color:#bb4821; }
+.bm-caution,.bm-note { color:#955415; font-weight:600; }
+.bm-note { padding:9px 14px; margin-bottom:10px; background:#fff5df; border-radius:6px; }
+#view_benchmark .cq-wrap small.bm-warn { color:#97480e; background:#fff0d4; padding:2px 4px; border-radius:3px; }
+@media(max-width:1150px) {
+  #view_benchmark .cq-wrap td,#view_benchmark .cq-wrap th { padding:9px 8px; }
+  #bmDims button { padding:7px 14px; }
+}

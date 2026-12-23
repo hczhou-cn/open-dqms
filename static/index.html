@@ -1,0 +1,1177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:," />
+  <title>DQMS — 尺寸质量管理系统</title>
+  <link rel="stylesheet" href="/styles.css?v=11" />
+  <link rel="stylesheet" href="/cockpit.css" />
+  <link rel="stylesheet" href="/benchmark.css" />
+  <link rel="stylesheet" href="/rules.css" />
+  <style>
+    .iface-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .iface-card { border: 1.5px solid #dbe3ec; border-radius: 7px; padding: 10px 12px; background: #fff; cursor: pointer; transition: all 0.15s; }
+    .iface-card:hover { border-color: #0284c7; background: #f8fafc; }
+    .iface-card.selected { border-color: #073b52; background: #f0f9ff; box-shadow: 0 0 0 2px rgba(2,132,199,0.18); }
+    .iface-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 4px; }
+    .iface-code { font-family: var(--mono); font-size: 11px; font-weight: 700; color: #0284c7; }
+    .iface-hint { font-family: var(--mono); font-size: 10px; background: #f1f5f9; padding: 4px 6px; border-radius: 4px; color: #334155; margin: 6px 0; overflow-x: auto; white-space: nowrap; }
+    .live-pill { background: #16a34a; color: #fff; font-size: 10px; padding: 1px 6px; border-radius: 10px; font-weight: 700; margin-left: 4px; }
+    .subtab-bar { display: flex; gap: 6px; margin-bottom: 12px; border-bottom: 1px solid #dbe3ec; padding-bottom: 8px; }
+    .perm-group-row td { background: #f1f5f9 !important; font-weight: 700; color: #073b52; font-size: 11.5px; }
+    .ledger-row-active td { background: #eff6ff !important; }
+  </style>
+</head>
+<body class="signed-out">
+  <section id="loginPanel">
+    <form id="loginForm">
+      <div class="login-brand-row">
+        <span class="login-logo">DQMS</span>
+        <div>
+          <h2>尺寸质量管理系统</h2>
+          <div class="login-brand-sub">Dimensional Quality Management System</div>
+        </div>
+      </div>
+      <p id="loginHint"></p>
+      <label>用户名<input id="loginName" autocomplete="username" placeholder="请输入账号" required /></label>
+      <label>密码<input id="loginPass" autocomplete="current-password" type="password" placeholder="请输入密码" required /></label>
+      <button class="btn btn-primary" id="loginBtn" type="submit">登录系统</button>
+      <p id="loginError" role="alert"></p>
+    </form>
+  </section>
+  <div id="topProgressBar" aria-hidden="true"></div>
+  <!-- 整合后的三分组顶部导航：三维展示 3D（独立） | 尺寸分析（下拉分组） | 数据与系统管理（下拉分组） -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">DQMS</span>
+      <span>尺寸质量管理系统</span>
+      <span class="live-dot" title="服务在线"></span>
+    </div>
+
+    <nav class="nav-tabs" id="mainNav">
+      <!-- 1. 三维展示独立入口 -->
+      <button class="nav-btn active" id="navBtn3d" data-view="view_3d">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+        <span>三维展示 3D</span>
+      </button>
+
+      <!-- 2. 尺寸分析工具下拉分组 -->
+      <div class="nav-dropdown" id="ddAnalysis">
+        <button class="nav-btn nav-dd-trigger" data-dd="ddAnalysis">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          <span id="lblAnalysis">尺寸分析</span>
+          <span class="nav-badge" id="navAlertBadgeGroup" style="display:none">0</span>
+          <span style="font-size:10px;opacity:0.75">▾</span>
+        </button>
+        <div class="nav-menu">
+          <button class="nav-menu-item" data-view="view_cockpit"><span>尺寸质量驾驶舱</span></button>
+          <button class="nav-menu-item" data-view="view_benchmark"><span>多维度对标分析</span></button>
+          <button class="nav-menu-item" data-view="view_carpet"><span>地毯图 (Carpet Plot)</span></button>
+          <button class="nav-menu-item" data-view="view_sixpack"><span>测点六合图 (6-Pack)</span></button>
+          <button class="nav-menu-item" data-view="view_spc"><span>多测点批量 SPC</span></button>
+          <button class="nav-menu-item" data-view="view_funcdim"><span>自定义功能尺寸</span></button>
+          <div class="nav-menu-sep"></div>
+          <button class="nav-menu-item" data-view="view_rules"><span>报警规则中心</span></button>
+          <button class="nav-menu-item" data-view="view_alerts">
+            <span>尺寸预警管理看板</span>
+            <span class="nav-badge" id="navAlertBadge" style="display:none">0</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 3. 数据与系统管理下拉分组 -->
+      <div class="nav-dropdown" id="ddManage">
+        <button class="nav-btn nav-dd-trigger" data-dd="ddManage">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span id="lblManage">数据与系统管理</span>
+          <span class="nav-badge" id="navQuarantineBadgeGroup" style="background:#f59e0b;display:none">0</span>
+          <span style="font-size:10px;opacity:0.75">▾</span>
+        </button>
+        <div class="nav-menu">
+          <button class="nav-menu-item" data-view="view_dictionary"><span>质量本体与数据字典</span></button>
+          <button class="nav-menu-item" data-view="view_master"><span>测量对象主数据管理</span></button>
+          <button class="nav-menu-item" data-view="view_upload">
+            <span>测量文件上传与接口</span>
+            <span class="nav-badge" id="navQuarantineBadge" style="background:#f59e0b;display:none">0</span>
+          </button>
+          <button class="nav-menu-item" data-view="view_colors"><span>梯度色差管理</span></button>
+          <div class="nav-menu-sep"></div>
+          <button class="nav-menu-item" data-view="view_rbac"><span>用户与功能权限管理</span></button>
+          <button class="nav-menu-item" data-view="view_audit"><span>VIN 追溯与合规审计</span></button>
+          <button class="nav-menu-item" data-view="view_settings"><span>系统设置</span></button>
+        </div>
+      </div>
+    </nav>
+
+    <div class="top-right">
+      <button id="btnOpenCmdPalette" class="cmd-trigger" title="全局快捷检索 VIN / 测点 / 功能尺寸 / 预警">
+        <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <span>搜索 VIN / 测点...</span>
+        <span class="cmd-kbd">⌘K</span>
+      </button>
+      <div class="user-chip" id="userChip"></div>
+      <button class="btn btn-sm" id="logoutBtn">退出</button>
+    </div>
+  </header>
+
+  <main class="app-body">
+    <!-- ==================== VIEW 1: 三维轻量化数模与测点工作台（统一集成左侧工作栏 + 全幅 3D 视口） ==================== -->
+    <section id="view_3d" class="view-pane active">
+      <div class="workspace-3d">
+        <!-- 统一集成左侧栏：测量对象 + 全部/测点/功能尺寸/数模零件 + 快速筛选 + 底部折叠式快速创建功能尺寸 -->
+        <aside class="left-sidebar" id="leftSidebar">
+          <div class="sidebar-head">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span style="font-size:12px;font-weight:700;color:#073b52">当前测量对象</span>
+              <button id="btnCollapseLeft" class="btn btn-sm" title="收缩左侧边栏">« 收起</button>
+            </div>
+            <button id="btnOpenObjPicker" class="obj-picker-trigger" title="点击按 品牌 → 项目 → 车间/供应商 选择测量对象">
+              <div class="obj-picker-trigger-main">
+                <div class="obj-picker-trigger-title" id="activeObjTriggerTitle">加载中...</div>
+                <div class="obj-picker-trigger-sub" id="activeObjTriggerSub">点击切换品牌 / 项目 / 测量对象</div>
+              </div>
+              <span class="badge badge-blue" style="font-size:10px;padding:2px 6px">打开</span>
+            </button>
+
+            <!-- 四段式切换：全部(测点+功能尺寸) / 测点 / 功能尺寸 / 零件 -->
+            <div class="side-tabs unified-tabs" role="tablist">
+              <button class="side-tab active" data-sidetab="all" title="同时浏览并筛选测点与功能尺寸">全部</button>
+              <button class="side-tab" data-sidetab="points" title="仅浏览物理测点">测点<span class="tab-cnt" id="sidePtCount">0</span></button>
+              <button class="side-tab" data-sidetab="fds" title="仅浏览自定义功能尺寸">功能<span class="tab-cnt" id="sideFdCount">0</span></button>
+              <button class="side-tab" data-sidetab="parts" title="轻量化数模装配零件可见性">数模</button>
+            </div>
+
+            <!-- 统一检索与快速筛选（同时作用于测点与功能尺寸，零件模式自动隐藏） -->
+            <div id="leftSearchFilterWrap">
+              <div class="side-search-wrap">
+                <input id="sideSearch" class="side-search" autocomplete="off" spellcheck="false" placeholder="检索测点 / 功能尺寸 / 区域，回车定位" />
+                <button type="button" id="btnClearSideSearch" class="side-search-clear" title="清空检索" aria-label="清空检索">×</button>
+              </div>
+              <div class="filter-pills-row" id="leftFilterPills">
+                <button class="filter-pill active" data-pfilter="ALL" title="显示全部测点与功能尺寸">全部</button>
+                <button class="filter-pill" data-pfilter="OOT" title="仅显示当前超差项">超差</button>
+                <button class="filter-pill" data-pfilter="LOW_CPK" title="仅显示 Cpk < 1.33 项">&lt;1.33</button>
+                <button class="filter-pill" data-pfilter="CC" title="仅显示 CC 关键特性">CC</button>
+                <button class="filter-pill" data-pfilter="X" title="仅显示 X 向">X</button>
+                <button class="filter-pill" data-pfilter="Y" title="仅显示 Y 向">Y</button>
+                <button class="filter-pill" data-pfilter="Z" title="仅显示 Z 向">Z</button>
+              </div>
+              <label id="syncFilter3dWrap" style="display:flex;align-items:center;gap:5px;font-size:10.5px;color:#475569;margin-top:4px;cursor:pointer">
+                <input type="checkbox" id="chkSyncFilter3d" />
+                <span>同步在 3D 中仅显示筛选测点</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- 统一树形/卡片滚动区（功能尺寸分组 + 物理测点按区域分组） -->
+          <div class="tree-list" id="leftTreeBody"></div>
+
+          <!-- 底部停靠式快速创建功能尺寸面板（默认折叠为精简底栏，不占浏览空间；点击或右键选点平滑展开） -->
+          <div class="left-fd-dock" id="fdQuickBuilder">
+            <div class="left-fd-dock-bar">
+              <button type="button" class="left-fd-dock-toggle" id="btnToggleFdBuilder">
+                <span class="dock-plus">+</span>
+                <span id="fdDockTitle">快速创建功能尺寸</span>
+                <span class="dock-badge" id="fdBuilderCountBadge" style="display:none">0点</span>
+              </button>
+              <div style="display:flex;align-items:center;gap:4px">
+                <button type="button" class="btn btn-sm" id="btnClearFdBuilder" style="padding:1px 6px;font-size:10.5px;display:none">清空</button>
+                <button type="button" class="btn btn-sm" id="btnQuickNewFd" title="前往完整功能尺寸高级公式配置页" style="padding:2px 6px;font-size:10.5px">高级</button>
+              </div>
+            </div>
+            <div class="left-fd-dock-body" id="fdBuilderBody" hidden>
+              <div class="fd-dock-pick-row">
+                <span class="fd-dock-hint">点击上方测点 <b>+</b> 或右键 3D 测点加入</span>
+                <button type="button" class="btn btn-sm" id="btnImport3dSelToFd" style="display:none;padding:1px 6px;font-size:10px;color:#0369a1;border-color:#7dd3fc;background:#e0f2fe">导入3D选中</button>
+              </div>
+              <div id="fdBuilderChips" class="pt-chip-list">
+                <span style="font-size:11px;color:#64748b">暂未添加测点，点击树中测点右侧「+」或右键车身测点添加</span>
+              </div>
+              <div id="fdBuilderForm" style="display:none;flex-direction:column;gap:5px;margin-top:4px">
+                <select id="qbType" class="select" style="width:100%;font-size:11.5px"></select>
+                <input id="qbName" class="input" autocomplete="off" style="width:100%;font-size:11.5px" placeholder="功能尺寸名称（自动生成，可改）" />
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px">
+                  <div class="tol-inline-wrap"><span>LSL</span><input id="qbLow" class="input mono" type="number" step="0.05" value="-0.8" /></div>
+                  <div class="tol-inline-wrap"><span>USL</span><input id="qbUpp" class="input mono" type="number" step="0.05" value="0.8" /></div>
+                </div>
+                <div id="qbFormulaPreview" class="mono" style="font-size:10px;color:#0369a1;background:#e0f2fe;padding:4px 6px;border-radius:4px;word-break:break-all"></div>
+                <button class="btn btn-sm btn-primary" id="btnQbCreate" style="width:100%">✓ 创建并在 3D 连线显示</button>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        <!-- 中央 3D / 报表主画布 -->
+        <div class="center-stage">
+          <div class="stage-header">
+            <div class="breadcrumb" style="display:flex;align-items:center;gap:8px;min-width:60px;flex:1">
+              <span id="breadcrumb3d" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">加载中...</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+              <!-- 统一整合：最近台数 / 时间段 / 班次 / 指定 Last 1 样本筛选按钮 -->
+              <button class="sample-trigger-btn" id="btnSampleScopeTrigger" title="设置样本数量、时间段、班次、设备、复测版本及 Last 1">
+                <span id="sampleTriggerLabel">近 30 台 · 全班次</span>
+                <span style="font-size:10px;opacity:0.7">▾</span>
+              </button>
+              <button class="btn btn-sm" id="btnBookmarks" title="保存或恢复 3D 视角与卡片分析快照">快照</button>
+              <button class="btn btn-sm" id="btnExportView" title="导出当前视图、本页标注与动态水印">导出 PNG</button>
+              <button class="btn btn-sm" id="btnDiagBrief" title="生成可打印/存 PDF 的单页尺寸诊断简报">诊断简报</button>
+              <div class="mode-pills" id="stageModePills">
+                <button class="pill-btn active" data-stagemode="3d">三维展示 3D</button>
+                <button class="pill-btn" data-stagemode="report">报表汇总</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="canvas-wrap" id="stage3dPane">
+            <!-- 左侧边栏收缩后的边缘快捷展开手柄 -->
+            <button id="handleExpandLeft" class="sidebar-expand-handle left" title="展开左侧测点与功能尺寸工作栏">▸ 测点与功能尺寸</button>
+
+            <div class="watermark-layer" id="watermark3d"></div>
+            <div class="stage-status-bar" id="stage3dStatusBar" aria-live="polite"></div>
+            <div class="stage-empty-model" id="stage3dEmptyModel" hidden></div>
+            <canvas id="cadCanvas"></canvas>
+            <svg id="leaderSvg"></svg>
+            <div id="calloutLayer"></div>
+            <nav id="cardPager" hidden aria-label="统计卡片翻页">
+              <button id="cardPrev" title="上一页" aria-label="上一页">‹</button>
+              <select id="cardPage" aria-label="选择卡片页"></select>
+              <span id="cardTotal"></span>
+              <button id="cardNext" title="下一页" aria-label="下一页">›</button>
+            </nav>
+
+            <div class="cad-toolbar" id="cadToolbar">
+              <div class="cad-toolbar-items" id="cadToolbarItems">
+                <button class="tool-btn active" id="tbTogglePts" title="显示/隐藏 3D 测点">● 测点</button>
+                <button class="tool-btn active" id="tbDepthMode" title="切换测点非穿透（被车身遮挡）/ 穿透（透视全部测点）模式">非穿透</button>
+                <button class="tool-btn" id="tbBoxSelect" title="开启后拖动鼠标框选多个 3D 测点，再右键计算梯度色差（也可按住 Alt 拖动）">框选</button>
+                <button class="tool-btn" id="tbVectors" disabled aria-pressed="false" title="请先点选或框选测点">↗ 矢量</button>
+                <input id="tbVectorScale" type="range" min="10" max="80" step="5" value="30" style="width:52px;display:none" title="调整 3D 偏差矢量箭头放大倍率" />
+                <span class="tool-sep"></span>
+                <button class="tool-btn" id="tbXray">透视</button>
+                <button class="tool-btn" id="tbWire">线框</button>
+                <select id="tbSectionAxis" class="select" style="padding:3px 5px;font-size:11px">
+                  <option value="none">剖切:关</option>
+                  <option value="x">X 轴剖切</option>
+                  <option value="y">Y 轴剖切</option>
+                  <option value="z">Z 轴剖切</option>
+                </select>
+                <input id="tbSectionSlider" type="range" min="-1" max="1" step="0.05" value="1" style="width:60px;display:none" />
+                <span class="tool-sep"></span>
+                <select class="tool-btn" id="viewPreset" aria-label="标准视角" title="标准视角">
+                  <option value="">视角</option><option value="iso">等轴测</option>
+                  <option value="front">前视 +X</option><option value="back">后视 −X</option>
+                  <option value="left">左视 +Y</option><option value="right">右视 −Y</option>
+                  <option value="top">顶视 +Z</option><option value="bottom">底视 −Z</option>
+                </select>
+                <button class="tool-btn" id="tbFit" title="居中适配整车 [快捷键 F]">适配</button>
+                <span class="tool-sep"></span>
+                <button class="tool-btn" id="tbAutoArrange" title="将当前页统计卡片沿画布两侧重新排布">排布</button>
+                <button class="tool-btn" id="tbClearCards" title="关闭所有悬浮卡片和功能尺寸连线，保留选中测点">清卡 <span id="tbCardUsage"></span></button>
+                <span class="tool-sep"></span>
+                <button class="tool-btn" id="tbTogglePlayback" title="展开/收起底部单车 VIN 历史回放时间轴">回放</button>
+                <button class="tool-btn tool-insight" id="tbToggleInsight" title="打开自动尺寸洞察面板：拐点漂移 / 左右对称 / 班次差异 / 同源联动">洞察</button>
+                <span class="tool-sep"></span>
+              </div>
+              <button type="button" class="tool-btn" id="tbClearSelection" title="清除选中测点与梯度色差，保留悬浮卡片" disabled>清除选中 <span id="tbSelectionCount"></span></button>
+              <button class="tool-btn cad-tb-toggle" id="btnToggleCadToolbar" title="收起 / 展开 3D 工具栏"></button>
+            </div>
+
+            <canvas id="triadCanvas" title="点击坐标轴切换正向视图，Shift + 点击切换反向视图" class="triad-box" width="74" height="74"></canvas>
+
+            <!-- 自动尺寸洞察悬浮面板 (#1) -->
+            <div class="insight-drawer" id="insightDrawer">
+              <div class="insight-head">
+                <span>自动尺寸洞察 (Auto-Insight)</span>
+                <div style="display:flex;gap:4px">
+                  <button class="btn btn-sm" id="btnClearCorrLinks" style="display:none;font-size:10px;padding:2px 6px">清除连线</button>
+                  <button class="btn btn-sm" id="btnCloseInsight" style="font-size:10px;padding:2px 6px">✕</button>
+                </div>
+              </div>
+              <div class="insight-tabs" id="insightTabs">
+                <button class="insight-tab active" data-itab="drift">拐点漂移</button>
+                <button class="insight-tab" data-itab="symmetry">左右对称</button>
+                <button class="insight-tab" data-itab="shift">班次差异</button>
+                <button class="insight-tab" data-itab="covar">同源联动</button>
+              </div>
+              <div class="insight-body" id="insightBody">点击加载洞察...</div>
+            </div>
+
+            <!-- 分析视角快照弹窗 (#6) -->
+            <div class="bookmark-popover" id="bookmarkPopover">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                <b style="font-size:12px;color:#073b52">3D 分析视角快照</b>
+                <button class="btn btn-sm" id="btnCloseBookmarks" style="padding:1px 6px">✕</button>
+              </div>
+              <div style="display:flex;gap:5px;margin-bottom:8px">
+                <input id="bmNameInput" class="input" style="flex:1;font-size:11.5px" placeholder="如：周二早会-B柱侧围偏差" />
+                <button class="btn btn-sm btn-primary" id="btnSaveBookmark">保存</button>
+              </div>
+              <div id="bmListBody" style="max-height:210px;overflow-y:auto"></div>
+            </div>
+
+            <!-- 底部单车 VIN 历史回放条（默认隐藏，点击「🎞 回放」展开） -->
+            <div class="vin-scrubber-bar" id="vinScrubberBar" style="display:none">
+              <span style="font-size:11px;font-weight:700;color:#073b52">单车回放:</span>
+              <button class="btn btn-sm" id="btnVinPrev" title="上一台车" style="padding:2px 6px">◀</button>
+              <button class="btn btn-sm" id="btnVinPlay" title="自动播放历史单车偏差演变" style="padding:2px 7px">▶</button>
+              <button class="btn btn-sm" id="btnVinNext" title="下一台车" style="padding:2px 6px">▶|</button>
+              <input type="range" id="vinSlider" min="0" max="0" value="0" />
+              <select id="vinSelect3d" class="select mono" style="padding:2px 5px;font-size:11px;max-width:165px"></select>
+              <span id="vinOotBadge" class="badge badge-gray" style="font-size:10px">最新</span>
+              <button class="btn btn-sm" id="btnVinLatest" style="display:none;padding:2px 6px;font-size:10.5px">返回最新</button>
+              <button class="btn btn-sm" id="btnCloseVinScrubber" title="收起并退出历史回放" style="padding:2px 6px;font-size:10.5px">✕</button>
+            </div>
+
+            <!-- 梯度色差图例（仅在点击计算并渲染色差后动态展示） -->
+            <div class="legend-bar-3d" id="legend3d" style="display:none"></div>
+          </div>
+
+          <div class="sub-stage-pane" id="stageReportPane"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view_cockpit" class="view-pane">
+      <div class="watermark-layer" aria-hidden="true"></div>
+      <div class="scroll-pane">
+        <header class="cq-head">
+          <h2>尺寸质量驾驶舱</h2>
+          <select id="cockpitBrand" class="select" aria-label="品牌"></select>
+          <select id="cockpitProject" class="select" aria-label="项目"></select>
+          <select id="cockpitOrgUnit" class="select" aria-label="车间/供应商"></select>
+          <select id="cockpitObject" class="select" aria-label="测量对象"></select>
+          <button class="btn scope-link" id="cockpitScope">样本筛选</button>
+          <button class="btn" id="cockpitRefresh">刷新</button>
+          <button class="btn btn-primary" id="cockpitExport" disabled>导出 CSV</button>
+        </header>
+        <div id="cockpitContent" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section id="view_benchmark" class="view-pane">
+      <div class="watermark-layer" aria-hidden="true"></div>
+      <div class="scroll-pane">
+        <header class="cq-head">
+          <h2>多维度对标分析</h2>
+          <select id="bmBrand" class="select" aria-label="对标品牌"></select>
+          <select id="bmProject" class="select" aria-label="对标项目"></select>
+          <select id="bmOrgUnit" class="select" aria-label="对标车间/供应商"></select>
+          <select id="bmObject" class="select" aria-label="对标对象"></select>
+          <button class="btn scope-link" id="bmScope">样本筛选</button>
+          <button class="btn" id="bmRefresh">刷新</button>
+          <button class="btn btn-primary" id="bmExport" disabled>导出对标 CSV</button>
+        </header>
+        <div class="bm-controls">
+          <div id="bmDims" role="group" aria-label="对标维度"></div>
+          <label>对标指标 <select class="select" id="bmMetric"></select></label>
+          <label>基准组 <select class="select" id="bmBase" disabled></select></label>
+        </div>
+        <div id="bmContent" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: 地毯图 ==================== -->
+    <section id="view_carpet" class="view-pane"><div class="watermark-layer" aria-hidden="true"></div>
+      <div class="scroll-pane">
+        <div class="card">
+          <div class="card-title">
+            <span>整车地毯图 ｜ 按当前公差重算</span>
+            <span class="mono" style="font-size:11.5px;color:#64748b">点击区域折叠或展开 · 点击测点定位 3D · 点击色块查看六合图</span>
+          </div>
+          <div class="toolbar-row">
+            <select id="carpetObjSelect" class="select"></select>
+            <button class="btn scope-link" id="carpetScope" title="统一样本筛选">样本筛选</button>
+            <select id="carpetAreaSelect" class="select"><option value="ALL">全部区域</option></select>
+            <select id="carpetKpc" class="select" aria-label="KPC 等级"><option value="ALL">全部 KPC 等级</option></select>
+            <select id="carpetColorSelect" class="select"></select>
+          </div>
+          <div class="toolbar-row carpet-options">
+            <label><input type="checkbox" id="carpetOnlyOot" /> 含超差</label>
+            <label><input type="checkbox" id="carpetOnlyRuns" /> 仅连续超差</label>
+            <label><input type="checkbox" id="carpetIncludeFd" checked /> 功能尺寸</label>
+            <label style="display:flex;align-items:center;gap:4px;font-size:12px"><input type="checkbox" id="carpetShowVal" checked /> 显示偏差数值</label>
+            <button class="btn" id="carpetCollapse">全部折叠</button>
+            <button class="btn" id="carpetExpand">全部展开</button>
+            <button class="btn" id="btnCarpetTranspose">⇅ 行列转置</button>
+            <button class="btn" id="btnExportCarpetCsv">⬇ 导出 CSV</button>
+          </div>
+          <div id="carpetStatus" aria-live="polite"></div>
+          <div class="carpet-wrap" id="carpetContainer"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: 测点六合图 ==================== -->
+    <section id="view_sixpack" class="view-pane"><div class="watermark-layer" aria-hidden="true"></div>
+      <div class="scroll-pane">
+        <div class="card">
+          <div class="card-title">
+            <span>测点六合图深度诊断 <span class="badge badge-gray" style="margin-left:6px">AIAG-VDA 6-Pack</span></span>
+            <div style="display:flex;gap:6px">
+              <button class="btn btn-sm btn-primary" id="btnSixBack3d" title="返回并完整还原跳转前的视图、视角、选中测点、梯度色差与已开卡片">← 返回 3D 视图</button>
+              <button class="btn btn-sm" id="btnSixToggleBA">调模前后对比</button>
+              <button class="btn btn-sm" id="btnSixLocate3d">定位到 3D 车身</button>
+            </div>
+          </div>
+          <div class="toolbar-row">
+            <select id="sixObjSelect" class="select"></select>
+            <button class="btn scope-link" id="sixScope" title="统一样本筛选">样本筛选</button>
+            <select id="sixPointSelect" class="select" style="min-width:260px"></select>
+            <div class="override-group" title="默认跟随工作台样本，可按需临时覆盖当前六合图范围">
+              <span>临时覆盖</span>
+              <select id="sixWindowSelect" class="select">
+                <option value="-1" selected>跟随工作台</option>
+                <option value="0">全量样本</option>
+                <option value="25">近 25 台</option>
+                <option value="15">近 15 台</option>
+                <option value="10">近 10 台</option>
+              </select>
+              <select id="sixShiftSelect" class="select">
+                <option value="FOLLOW" selected>全班次/跟随</option>
+                <option value="ALL">全班次</option>
+                <option value="A班">仅 A班</option>
+                <option value="B班">仅 B班</option>
+              </select>
+            </div>
+            <span id="sixMetaTag" class="mono" style="font-size:11.5px;color:#475569"></span>
+          </div>
+          <div id="sixPeriodNote" class="period-note" hidden>已进入工作台六合图，以下统计使用工作台样本与当前公差。返回批量 SPC 可继续查看所选两期和版本对照。</div>
+          <div id="sixBeforeAfterCard" class="card" style="display:none;background:#f8fafc;margin-bottom:12px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px">
+              <b style="font-size:12.5px;color:#073b52">⚖️ 调模/整改前后分布叠加对比 (Before vs After)</b>
+              <label style="font-size:11.5px;display:flex;align-items:center;gap:6px">
+                <span>切分位置（前 N 台 vs 后段）：</span>
+                <input type="range" id="sixSplitSlider" min="3" max="25" value="15" />
+                <b class="mono" id="sixSplitLabel">15</b>
+              </label>
+            </div>
+            <div class="period-note">按本测点有效样本和当前公差切分。若需统一分界或核对 ECN，请打开批量 SPC 的「双周期对比与改善评价」。</div>
+            <div id="sixBeforeAfterBody"></div>
+          </div>
+          <div id="sixPackContainer"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: 批量 SPC ==================== -->
+    <section id="view_spc" class="view-pane"><div class="watermark-layer" aria-hidden="true"></div>
+      <div class="scroll-pane">
+        <div class="kpi-row" id="spcKpiRow"></div>
+        <div class="card">
+          <div class="card-title">
+            <span id="spcViewTitle">多测点批量 SPC 排行与 Nelson R1–R4 判异</span>
+            <button id="periodToggle" class="btn btn-primary" aria-expanded="false" aria-controls="periodPanel">双周期对比与改善评价</button>
+            <button class="btn btn-sm btn-primary" id="btnSpcPinTop3d">在 3D 弹出 Top 4 差测点卡片</button>
+          </div>
+          <div class="toolbar-row">
+            <select id="spcObjSelect" class="select"></select>
+            <button class="btn scope-link" id="spcScope" title="统一样本筛选">样本筛选</button>
+            <div class="override-group" title="默认跟随工作台样本，可按需临时覆盖当前批量 SPC 范围">
+              <span>临时覆盖</span>
+              <select id="spcShiftFilter" class="select">
+                <option value="FOLLOW" selected>跟随工作台</option>
+                <option value="ALL">全部班次</option>
+                <option value="A班">仅 A班</option>
+                <option value="B班">仅 B班</option>
+              </select>
+              <select id="spcWindowFilter" class="select">
+                <option value="-1" selected>跟随工作台</option>
+                <option value="0">全量台车</option>
+                <option value="25">近 25 台</option>
+                <option value="10">近 10 台</option>
+                <option value="5">近 5 台</option>
+              </select>
+            </div>
+            <select id="spcAreaFilter" class="select" aria-label="按区域筛选"><option value="ALL">全部区域</option></select>
+            <input id="spcSearch" class="input" type="search" placeholder="检索测点 / 区域 / Nelson..." style="min-width:190px" />
+            <button class="btn" id="btnExportSpcCsv">导出 SPC CSV</button>
+          </div>
+          <section id="periodPanel" hidden>
+            <form id="periodForm" class="toolbar-row">
+              <label>对比方式 <select class="select" id="periodMode">
+                <option value="half">前后半段</option><option value="split">调模时间</option>
+                <option value="ranges">自定义双周期</option><option value="shifts">A班与B班</option>
+              </select></label>
+              <label>公差口径 <select class="select" id="periodBasis">
+                <option value="current">统一当前公差</option><option value="previous">统一上一版公差</option>
+                <option value="recorded">按测量时公差</option>
+              </select></label>
+              <label id="periodCutGroup" hidden>调模时间 <input type="datetime-local" step="1" id="periodCut"></label>
+              <div id="periodRanges" hidden>
+                <label>A 期 <input aria-label="A 期起点" type="datetime-local" step="1" id="periodAStart"> 至 <input aria-label="A 期终点" type="datetime-local" step="1" id="periodAEnd"></label>
+                <label>B 期 <input aria-label="B 期起点" type="datetime-local" step="1" id="periodBStart"> 至 <input aria-label="B 期终点" type="datetime-local" step="1" id="periodBEnd"></label>
+              </div>
+              <button id="periodApply" class="btn btn-primary">计算对比</button>
+            </form>
+            <div class="period-note" id="periodHint"></div>
+            <div id="periodSummary" aria-live="polite"></div>
+            <div class="toolbar-row" id="periodTools">
+              <select class="select" id="periodSort" aria-label="ΔCpk 排名">
+                <option value="asc">ΔCpk 升序 · 下降优先</option><option value="desc">ΔCpk 降序 · 上升优先</option>
+              </select>
+              <input id="periodSearch" type="search" placeholder="查找测点、区域或 ECN" aria-label="查询测点">
+              <label><input id="periodChanged" type="checkbox"> 仅公差变更</label>
+              <label><input id="periodEnough" type="checkbox"> 两期均 ≥ 25 台</label>
+              <span class="period-note" id="periodCount"></span>
+            </div>
+            <div id="periodGrid"><table class="data-table" id="periodTable"></table></div>
+          </section>
+          <div id="spcRegular" class="table-scroll-wrap tall"><table class="data-table" id="spcTable"></table></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 5: 自定义功能尺寸 ==================== -->
+    <section id="view_funcdim" class="view-pane">
+      <div class="scroll-pane">
+        <div style="display:grid;grid-template-columns:390px 1fr;gap:14px;align-items:start">
+          <div class="card">
+            <div class="card-title"><span>新建自定义功能尺寸</span></div>
+            <div class="form-group"><label>所属测量对象</label><select id="fdObjSelect"></select></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <div class="form-group"><label>功能尺寸编码 *</label><input id="fdCode" placeholder="如 FD-SHOCK-DIFF" /></div>
+              <div class="form-group"><label>中文名称 *</label><input id="fdName" placeholder="如 左右减震塔Z向差" /></div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <div class="form-group">
+                <label>整车功能尺寸类型</label>
+                <select id="fdCalcType"></select>
+              </div>
+              <div class="form-group"><label>KPC 等级</label><select id="fdKpc"><option value="CC">CC</option><option value="SC">SC</option><option value="GENERAL">GENERAL</option></select></div>
+            </div>
+            <div class="form-group" id="fdNominalRow" hidden><label>名义距离 (mm)</label><input id="fdNominal" type="number" min="0" step="any" placeholder="请输入设计名义距离"/></div>
+            <div id="fdTypeDesc" style="font-size:11px;color:#0369a1;background:#f0f9ff;padding:6px 8px;border-radius:5px;margin-bottom:8px"></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <div class="form-group"><label>源测点 P1</label><select id="fdPt1"></select></div>
+              <div class="form-group"><label>源测点 P2</label><select id="fdPt2"></select></div>
+            </div>
+            <div id="fdExtraPtsRow" style="display:none;grid-template-columns:1fr 1fr;gap:8px">
+              <div class="form-group"><label>源测点 P3</label><select id="fdPt3"></select></div>
+              <div class="form-group"><label>源测点 P4</label><select id="fdPt4"></select></div>
+            </div>
+            <div class="form-group"><label>公式表达式</label><textarea id="fdFormula" rows="2" class="mono"></textarea></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <div class="form-group"><label>下公差 Low_Tol (mm)</label><input id="fdLowTol" type="number" step="0.05" value="-0.8" /></div>
+              <div class="form-group"><label>上公差 Upp_Tol (mm)</label><input id="fdUppTol" type="number" step="0.05" value="0.8" /></div>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button class="btn" id="btnFdPreview">校验并试算</button>
+              <button class="btn btn-primary" id="btnFdSave">保存并重算历史 VIN</button>
+            </div>
+            <div id="fdPreviewResult" style="margin-top:8px;font-size:12px"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span>当前对象功能尺寸</span><button class="btn scope-link" id="fdScope">样本筛选</button></div>
+            <div class="table-scroll-wrap tall"><table class="data-table" id="fdListTable"></table></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 6: 6大常见三坐标测量接口 & 文件上传与隔离区 ==================== -->
+    <section id="view_upload" class="view-pane">
+      <div class="scroll-pane">
+        <div class="card">
+          <div class="card-title">
+            <span>测量接口与文件上传 <span class="card-subtitle">切换测量对象自动联动默认接口</span></span>
+          </div>
+          <div class="iface-grid" id="interfaceGrid"></div>
+
+          <div class="toolbar-row" style="padding-top:8px;border-top:1px solid #eef3f7">
+            <label style="font-weight:700;font-size:12px">目标测量对象</label>
+            <select id="uploadObjSelect" class="select"></select>
+            <label style="font-weight:700;font-size:12px">当前测量接口</label>
+            <select id="uploadIfaceSelect" class="select"></select>
+            <button class="btn btn-primary" id="btnUploadSampleDirect">上传标准示例文件</button>
+            <button class="btn" id="btnDownloadSample">下载示例</button>
+          </div>
+
+          <div class="dropzone" id="uploadDropzone">
+            <input type="file" id="realFileInput" accept=".dfq,.dfd,.dmo,.rpt,.chr,.txt,.asc,.csv,.tsv" style="display:none" />
+            <div style="font-size:14px;font-weight:700;color:#073b52">点击或拖拽真实三坐标测量文件至此上传解析</div>
+            <div style="font-size:11.5px;color:#64748b;margin-top:4px">
+              已内置 Q-DAS (.dfq) / 海克斯康 PC-DMIS (.dmo/.txt) / 蔡司 CALYPSO (_chr.txt) / Metrolog X4 (.txt) / PolyWorks (.csv) / 标准 CSV
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>异常数据隔离区 <span class="card-subtitle">未知测点 / 重复 VIN / 探针飞点处置</span></span>
+            <div style="display:flex;gap:6px;align-items:center">
+              <select class="select" id="qBatchSelect" aria-label="待处置批次"></select>
+              <button class="btn btn-sm btn-danger" id="btnRejectBatch">整批驳回</button>
+              <button class="btn btn-sm btn-success" id="btnCommitQuarantine">确认处置并入库</button>
+            </div>
+          </div>
+          <div id="quarantineBody"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>历史上传批次与受控撤回</span></div>
+          <div class="table-scroll-wrap compact"><table class="data-table" id="batchTable"></table></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view_rules" class="view-pane">
+      <div class="watermark-layer" aria-hidden="true"></div>
+      <div class="scroll-pane">
+        <header class="cq-head">
+          <h2>报警规则中心</h2>
+          <span id="rcVersion"></span>
+          <select class="select" id="rcObject" aria-label="规则测量对象"></select>
+          <button class="btn" id="rcRefresh">刷新</button>
+          <button class="btn" id="rcAlerts">查看预警看板</button>
+        </header>
+        <div id="rcContent"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 7: 预警管理看板 ==================== -->
+    <section id="view_alerts" class="view-pane"><div class="watermark-layer" aria-hidden="true"></div>
+      <div class="scroll-pane">
+        <div class="card">
+          <div class="card-title">
+            <span>尺寸预警管理看板 <span class="card-subtitle">FVS · BVS · CMM</span></span>
+            <div style="display:flex;gap:8px;align-items:center">
+              <button class="btn btn-sm" id="rcFromAlerts">报警规则中心</button>
+              <button class="btn btn-sm" id="btnToggleAndon">安灯大屏全屏模式</button>
+              <span id="andonClock" class="mono" style="font-size:11.5px;color:#64748b"></span>
+            </div>
+          </div>
+          <div class="toolbar-row">
+            <select id="alertBrandFilter" class="select" aria-label="品牌筛选"><option value="ALL">全部品牌</option></select>
+            <select id="alertOrgTypeFilter" class="select" aria-label="归属类型">
+              <option value="ALL">全部车间/供应商</option>
+              <option value="WORKSHOP">仅厂内车间</option>
+              <option value="SUPPLIER">仅场外供应商</option>
+            </select>
+            <select id="alertObjFilter" class="select"><option value="ALL">全部授权测量对象</option></select>
+            <select id="alertSevFilter" class="select">
+              <option value="ALL">全部级别</option>
+              <option value="PURPLE">紫色</option>
+              <option value="RED">红色</option>
+              <option value="YELLOW">黄色</option>
+            </select>
+            <select id="alertRuleFilter" class="select" aria-label="报警规则">
+              <option value="ALL">全部规则</option>
+              <option value="SINGLE_OOT">单点报警</option>
+              <option value="CONSECUTIVE_OOT">连续超差</option>
+              <option value="LOW_CPK">Cpk 退化</option>
+              <option value="LOW_PASS">单车合格率低</option>
+              <option value="DRIFT">同向漂移</option>
+            </select>
+            <select id="alertStatusFilter" class="select">
+              <option value="ALL">全部状态</option>
+              <option value="Open">待认领 (Open)</option>
+              <option value="Escalated">已升级 (Escalated)</option>
+              <option value="Acknowledged">已认领 (Acknowledged)</option>
+              <option value="InDisposition">处置中</option>
+              <option value="Reopened">已重开</option>
+              <option value="FalsePositive">误报归档</option>
+              <option value="PendingVerify">待复核关闭 (PendingVerify)</option>
+              <option value="Closed">已关闭 (Closed)</option>
+            </select>
+            <input id="alertVinSearch" class="input" placeholder="VIN / 批次 / 测点 / 报警号" />
+          </div>
+          <div class="alert-summary-box" id="alertSummaryBox"></div>
+          <div id="monitorSignals" aria-live="polite"></div>
+          <div class="table-scroll-wrap tall"><table class="data-table" id="alertTable"></table></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>报警通知与回执</span><span class="badge badge-gray" id="deliveryState">未启用</span></div>
+          <div class="table-scroll-wrap compact"><table class="data-table" id="webhookTable"></table></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 7B: 质量本体与数据字典中心（3大域11类实体 + 语义关系 + 可视化图谱） ==================== -->
+    <section id="view_dictionary" class="view-pane">
+      <div class="scroll-pane">
+        <div class="card">
+          <div class="card-title">
+            <span>质量本体与数据字典 <span class="card-subtitle">组织主数据 · 制造工艺与 RPS 基准 · 失效根因知识库（活 FMEA）</span></span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <div class="onto-tabs" id="ontoSubTabs" role="tablist">
+                <button class="onto-tab active" data-otab="items">词条台账</button>
+                <button class="onto-tab" data-otab="links">语义关系 <span class="mono" id="ontoLinkCountBadge">0</span></button>
+                <button class="onto-tab" data-otab="graph">本体关系图谱</button>
+              </div>
+              <button class="btn btn-sm btn-success" id="btnBootstrapQualityKb" title="一键导入汽车行业标准车身区域、尺寸失效模式、标准根因、对策模板及因果关系">⚡ 导入行业质量知识模板</button>
+              <button class="btn btn-sm" id="btnGoMasterFromDict">测量对象主数据 →</button>
+              <button class="btn btn-sm btn-primary" id="btnNewDictItem">+ 新增实体词条</button>
+              <button class="btn btn-sm btn-primary" id="btnNewOntoLink" style="display:none">+ 新增语义关系</button>
+            </div>
+          </div>
+
+          <!-- Sub-Tab 1: 3-Domain Dictionary Entity Ledger -->
+          <div id="dictItemsPane" class="dict-layout">
+            <aside class="dict-sidebar" id="dictTypeList" aria-label="质量本体实体域"></aside>
+            <div class="dict-main">
+              <div class="dict-head-bar">
+                <div>
+                  <div class="dict-cur-title" id="dictCurTitle">品牌 (Brand)</div>
+                  <div class="dict-cur-desc" id="dictCurDesc"></div>
+                </div>
+                <span class="badge badge-blue" id="dictCurStats">加载中...</span>
+              </div>
+              <div class="toolbar-row" style="margin-bottom:8px">
+                <select id="dictParentFilter" class="select" style="display:none"><option value="ALL">全部上级</option></select>
+                <select id="dictStatusFilter" class="select">
+                  <option value="ALL">全部状态</option>
+                  <option value="ACTIVE">仅启用</option>
+                  <option value="DISABLED">仅停用</option>
+                </select>
+                <input id="dictSearchInput" class="input" type="search" autocomplete="off" spellcheck="false" placeholder="检索标准编码 / 名称 / 上级 / 车型..." style="flex:1;min-width:180px" />
+              </div>
+              <div class="table-scroll-wrap tall">
+                <table class="data-table" id="dictItemsTable"></table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-Tab 2: Semantic Ontology Links -->
+          <div id="dictLinksPane" style="display:none">
+            <div class="toolbar-row" style="margin-bottom:8px">
+              <select id="ontoRelFilter" class="select">
+                <option value="ALL">全部语义关系</option>
+                <option value="CAUSED_BY">典型根因 (失效模式 → 根因)</option>
+                <option value="MITIGATED_BY">推荐对策 (根因 → 措施)</option>
+                <option value="CONTROLLED_BY">受控于夹具/RPS (测点 → 夹具)</option>
+                <option value="AFFECTS">装配传导影响 (上游对象 → 下游对象)</option>
+              </select>
+              <input id="ontoLinkSearch" class="input" type="search" autocomplete="off" spellcheck="false" placeholder="检索来源节点 / 目标节点 / 备注..." style="flex:1;min-width:200px" />
+              <span id="ontoLinksSummary" class="mono" style="font-size:11.5px;color:#64748b"></span>
+            </div>
+            <div class="table-scroll-wrap tall">
+              <table class="data-table" id="ontoLinksTable"></table>
+            </div>
+          </div>
+
+          <!-- Sub-Tab 3: Interactive SVG Ontology Graph -->
+          <div id="dictGraphPane" style="display:none">
+            <div class="toolbar-row" style="margin-bottom:8px">
+              <select id="ontoGraphDomain" class="select">
+                <option value="ALL">全域联合视图（组织 + 工艺基准 + 质量知识）</option>
+                <option value="ORG">① 组织与产品域（品牌 → 项目 / 工厂 → 车间 → 产线）</option>
+                <option value="PROCESS">② 制造工艺与基准域（测点 → 工装夹具 / RPS）</option>
+                <option value="QUALITY">③ 质量知识与失效域（失效模式 → 标准根因 → 标准对策）</option>
+              </select>
+              <span style="font-size:11.5px;color:#64748b">悬停节点高亮上下游关联链路；点击词条节点跳转至台账详情</span>
+              <span id="ontoGraphStats" class="mono" style="margin-left:auto;font-size:11.5px;color:#073b52;font-weight:700"></span>
+            </div>
+            <div class="onto-graph-wrap" id="ontoGraphContainer"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 8: 测量对象主数据管理（品牌 → 项目 → 车间/供应商 → 测量对象） ==================== -->
+    <section id="view_master" class="view-pane">
+      <div class="scroll-pane">
+        <!-- 四级主数据总览与级联筛选卡片 -->
+        <div class="card">
+          <div class="card-title">
+            <span>测量对象主数据管理 <span class="card-subtitle">品牌 → 项目 → 车间 / 供应商 → 测量对象</span></span>
+            <div style="display:flex;gap:6px">
+              <button class="btn btn-sm" id="btnGoDictFromMaster">质量本体 / 字典</button>
+              <a class="btn btn-sm" href="/api/v1/points/template" style="text-decoration:none">下载测点模板 (.csv)</a>
+              <button class="btn btn-sm btn-primary" id="btnNewLedgerObject">+ 新建测量对象</button>
+            </div>
+          </div>
+          <div class="hierarchy-bar" id="masterHierarchySummary"></div>
+          <div class="toolbar-row">
+            <select id="ledgerBrandFilter" class="select" aria-label="品牌"><option value="ALL">全部品牌</option></select>
+            <select id="ledgerProjectFilter" class="select" aria-label="项目"><option value="ALL">全部项目</option></select>
+            <select id="ledgerOrgTypeFilter" class="select" aria-label="归属类型">
+              <option value="ALL">全部归属 (车间+供应商)</option>
+              <option value="WORKSHOP">仅厂内车间</option>
+              <option value="SUPPLIER">仅场外供应商</option>
+            </select>
+            <select id="ledgerOrgUnitFilter" class="select" aria-label="车间或供应商"><option value="ALL">全部车间 / 供应商</option></select>
+            <input id="ledgerSearch" class="input" type="search" placeholder="检索品牌 / 项目 / 车间 / 供应商 / 对象..." style="flex:1;min-width:190px" />
+            <button class="btn btn-sm" id="btnResetLedgerFilter">重置筛选</button>
+          </div>
+          <div class="table-scroll-wrap compact">
+            <table class="data-table" id="masterLedgerTable"></table>
+          </div>
+        </div>
+
+        <!-- 选中测量对象的详情：测点清单明细 & 轻量化数模版本 -->
+        <div style="display:grid;grid-template-columns:1fr 340px;gap:14px;align-items:start">
+          <div class="card">
+            <div class="card-title">
+              <span id="selectedLedgerPtsTitle">测点明细清单</span>
+              <div style="display:flex;gap:6px">
+                <button class="btn btn-sm btn-success" id="btnUploadPointsCsv">导入测点 CSV</button>
+                <button class="btn btn-sm btn-primary" id="btnNewPoint">+ 新增测点</button>
+              </div>
+            </div>
+            <div class="toolbar-row" style="margin-bottom:8px">
+              <input id="masterPtsSearch" class="input" type="search" placeholder="检索测点编码 / 特征描述 / 别名..." style="flex:1;min-width:180px" />
+              <select id="masterPtsAreaFilter" class="select"><option value="ALL">全部区域</option></select>
+              <span id="masterPtsCount" class="mono" style="font-size:11.5px;color:#64748b"></span>
+            </div>
+            <div class="table-scroll-wrap compact">
+              <table class="data-table" id="masterPointsTable"></table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>轻量化 3D 数模版本</span>
+              <button class="btn btn-sm btn-primary" id="btnUploadModel">+ 上传/转码数模</button>
+            </div>
+            <div id="masterModelList"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 9: 梯度色差配置中心 ==================== -->
+    <section id="view_colors" class="view-pane">
+      <div class="scroll-pane">
+        <div class="card">
+          <div class="card-title"><span>梯度色差方案配置中心（全局驱动 3D 测点 / 悬浮卡片 / 地毯图 / 报警）</span></div>
+          <div id="colorScalesContainer"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 10: 用户权限与角色功能权限管理模块（新增！） ==================== -->
+    <section id="view_rbac" class="view-pane">
+      <div class="scroll-pane">
+        <div class="card">
+          <div class="card-title">
+            <span>用户与功能权限管理 <span class="card-subtitle">成员台账与角色权限矩阵</span></span>
+            <div style="display:flex;gap:6px">
+              <button class="btn btn-sm btn-primary" id="btnOpenNewUser">+ 新增用户</button>
+              <button class="btn btn-sm btn-success" id="btnOpenNewRole">+ 新增自定义角色</button>
+            </div>
+          </div>
+
+          <div class="subtab-bar">
+            <button class="btn btn-sm btn-primary rbac-subtab" data-rbactab="users">用户台账与角色分配</button>
+            <button class="btn btn-sm rbac-subtab" data-rbactab="roles">角色功能权限矩阵</button>
+          </div>
+
+          <div id="rbacUsersPane" class="table-scroll-wrap tall">
+            <table class="data-table" id="rbacUsersTable"></table>
+          </div>
+
+          <div id="rbacRolesPane" style="display:none">
+            <div style="font-size:12px;color:#475569;margin-bottom:10px">
+              勾选或取消各角色对应的功能权限并点击「保存该角色权限」，后端 API 鉴权将立即对绑定该角色的所有用户生效（需具备【用户管理与角色功能权限配置】权限，可切换为 <b>质量经理 / 系统管理员</b> 操作）。
+            </div>
+            <div class="table-scroll-wrap tall"><table class="data-table" id="rbacMatrixTable"></table></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 11: VIN 全链路追溯 & 合规审计日志 ==================== -->
+    <section id="view_audit" class="view-pane">
+      <div class="scroll-pane">
+        <div class="card">
+          <div class="card-title"><span>单车 VIN 全链路追溯 <span class="card-subtitle">IATF 16949 / COP 审核证据链</span></span></div>
+          <div class="toolbar-row">
+            <input id="traceVinInput" class="input mono" style="width:260px" value="" placeholder="输入 VIN 车身号..." />
+            <button class="btn btn-primary" id="btnTraceVin">检索完整证据链</button>
+          </div>
+          <div id="traceVinResult"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>不可变合规审计日志</span>
+            <span class="badge badge-blue">防篡改保护已启用</span>
+          </div>
+          <div class="table-scroll-wrap tall"><table class="data-table" id="auditTable"></table></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 12: 系统设置（低频管理员与操控偏好设置） ==================== -->
+    <section id="view_settings" class="view-pane">
+      <div class="scroll-pane">
+        <div class="card">
+          <div class="card-title">
+            <span>三维视口操控模式 <span class="card-subtitle">切换后立即生效并自动记忆</span></span>
+          </div>
+          <div class="settings-grid" id="navPresetGrid"></div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px">
+          <div class="card">
+            <div class="card-title"><span>画布显示与卡片偏好</span></div>
+            <div class="form-group">
+              <label>默认 3D 测点深度渲染模式</label>
+              <select id="setDepthMode">
+                <option value="occluded" selected>非穿透模式（车身遮挡背面测点，推荐）</option>
+                <option value="through">穿透模式（透视显示全车正背面测点）</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label style="display:flex;justify-content:space-between;align-items:center">
+                <span>3D 测点球体大小（范围 1 ~ 100，默认 50）</span>
+                <span class="mono" style="color:#0284c7;font-weight:700" id="setPointSizeVal">50</span>
+              </label>
+              <div style="display:flex;align-items:center;gap:10px;margin-top:4px">
+                <input id="setPointSize" type="range" min="1" max="100" step="1" value="50" style="flex:1;accent-color:#0284c7" />
+                <input id="setPointSizeNum" type="number" class="input mono" min="1" max="100" value="50" style="width:62px;padding:3px 6px;text-align:center" />
+                <div style="width:30px;height:30px;display:flex;align-items:center;justify-content:center;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:6px;flex-shrink:0" title="实时球体大小预览">
+                  <span id="setPointSizePreview" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 32% 32%, #fed7aa, #f97316 62%, #7c2d12 100%);box-shadow:0 1px 3px rgba(15,23,42,0.35)"></span>
+                </div>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>每页卡片数上限（优先紧凑排布，空间不足时分页）</label>
+              <select id="setMaxCards">
+                <option value="4">最多 4 张</option>
+                <option value="6">最多 6 张</option>
+                <option value="8" selected>最多 8 张（推荐）</option>
+                <option value="12">最多 12 张</option>
+              </select>
+            </div>
+            <fieldset class="compact-options">
+              <legend>紧凑卡片显示内容</legend>
+              <div id="compactChoices"></div>
+              <div class="compact-options-footer">
+                <span id="compactSummary" aria-live="polite"></span>
+                <button type="button" id="resetCompactFields">恢复默认</button>
+              </div>
+            </fieldset>
+            <div class="form-group">
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+                <input type="checkbox" id="setWatermark" disabled checked style="width:auto" />
+                <span>视图与标注导出强制使用个人动态水印</span>
+              </label>
+            </div>
+            <button class="btn btn-primary" id="btnSaveGeneralSettings">保存画布偏好</button>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span>监控规则与通知 <span class="card-subtitle">管理员配置</span></span><button class="btn btn-sm" id="rcFromSettings">报警规则中心</button></div>
+            <fieldset id="monitorFields" disabled>
+            <div class="form-group">
+              <label>探针飞点自动拦截公差倍率</label>
+              <select id="setOutlierMult">
+                <option value="3">3× 公差（严格）</option>
+                <option value="5" selected>5× 公差（行业推荐）</option>
+                <option value="8">8× 公差（宽松）</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label>车间安灯大屏自动轮询周期</label>
+              <select id="setAndonInterval">
+                <option value="15">每 15 秒刷新</option>
+                <option value="30" selected>每 30 秒刷新（推荐）</option>
+              </select>
+            </div>
+            <div class="form-group"><label>连续超差台数</label><input id="runLength" type="number" min="2" max="10"/></div>
+            <div class="form-group"><label>能力窗口（台）</label><input id="capWindow" type="number" min="5" max="100"/></div>
+            <div class="form-group"><label>Cpk 预警下限</label><input id="capLimit" type="number" min="0.0001" max="5" step="any"/></div>
+            <div class="form-group"><label>单车合格率下限 (%)</label><input id="passLimit" type="number" min="0" max="100" step="any"/></div>
+            <div id="ruleLevels" hidden>
+              <div class="form-group"><label for="runSeverity">连续超差升级至</label><select id="runSeverity"><option value="PURPLE">紫色</option><option value="RED">红色</option></select></div>
+              <div class="form-group"><label for="batchSeverity">批次预警级别</label><select id="batchSeverity"><option value="YELLOW">黄色</option><option value="RED">红色</option></select></div>
+              <small>这里配置全局默认值。分层阈值与漂移预警请进入报警规则中心。连续超差保留已有的更高级别。Cpk 或单车合格率低于下限时建单，黄色仅进看板，红色可推送。修改规则不追溯建单。</small>
+            </div>
+            <label class="channel-config"><input type="checkbox" id="enableDelivery"/>启用红色与紫色报警 Webhook</label>
+            <span id="channelHint"></span>
+            <button class="btn btn-primary" id="btnSaveAdminSettings">保存管理员配置</button>
+            </fieldset>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 3D / 左侧树 / 样本点右键快捷菜单 -->
+  <div class="ctx-menu" id="pointCtxMenu"></div>
+  <!-- 全局防遮挡悬浮提示层 -->
+  <div id="globalChartTip"></div>
+
+  <!-- 3D 顶部栏统一「样本范围与 Last 1」浮层面板（挂于 body，彻底避免被 header overflow 裁切） -->
+  <div class="sample-scope-popover" id="sampleScopePopover">
+    <div class="sample-pop-head">
+      <span>测量样本与 Last 1 基准设置</span>
+      <button type="button" class="btn btn-sm" id="btnCloseSamplePop" style="padding:1px 6px">✕</button>
+    </div>
+    <div class="sample-pop-body">
+      <div class="sample-pop-row">
+        <b style="color:#073b52;width:62px">筛选方式</b>
+        <div class="sample-mode-seg" id="spSampleModeSeg">
+          <button type="button" class="sample-mode-btn active" data-smode="latest_n">按最近台数</button>
+          <button type="button" class="sample-mode-btn" data-smode="date_range">按时间段筛选</button>
+        </div>
+      </div>
+      <div class="sample-pop-row" id="spLatestNBox">
+        <b style="color:#073b52;width:62px">样本数量</b>
+        <span>最近</span>
+        <input id="spSampleCount" type="number" class="input mono" min="1" max="500" value="30" style="width:62px;padding:3px 6px;text-align:center" />
+        <span>台</span>
+        <button type="button" class="filter-pill sp-cnt-preset" data-cnt="10">10台</button>
+        <button type="button" class="filter-pill sp-cnt-preset" data-cnt="20">20台</button>
+        <button type="button" class="filter-pill sp-cnt-preset active" data-cnt="30">30台</button>
+        <button type="button" class="filter-pill sp-cnt-preset" data-cnt="50">50台</button>
+        <button type="button" class="filter-pill sp-cnt-preset" data-cnt="0">全部</button>
+      </div>
+      <div class="sample-pop-row" id="spDateRangeBox" style="display:none">
+        <b style="color:#073b52;width:62px">时间区间</b>
+        <input id="spStartDate" type="date" class="input mono" style="padding:3px 6px;font-size:11.5px" />
+        <span>至</span>
+        <input id="spEndDate" type="date" class="input mono" style="padding:3px 6px;font-size:11.5px" />
+      </div>
+      <div class="sample-pop-row">
+        <b style="color:#073b52;width:62px">生产班次</b>
+        <div class="sample-mode-seg" id="spShiftSeg">
+          <button type="button" class="sample-mode-btn active" data-shift="ALL">全班次</button>
+          <button type="button" class="sample-mode-btn" data-shift="A班">仅 A班</button>
+          <button type="button" class="sample-mode-btn" data-shift="B班">仅 B班</button>
+        </div>
+      </div>
+      <div class="sample-pop-row">
+        <label for="spDevice">测量设备</label>
+        <select id="spDevice" class="select" style="flex:1;min-width:0"></select>
+        <label for="spVersion">复测版本</label>
+        <select id="spVersion" class="select"></select>
+      </div>
+      <div class="sample-pop-row">
+        <b style="color:#073b52;width:62px">Last 1</b>
+        <select id="spLast1Vin" class="select mono" style="flex:1;min-width:220px;padding:4px 7px;font-size:11px">
+          <option value="">自动（取当前样本范围最新一台车）</option>
+        </select>
+      </div>
+      <div style="font-size:10.5px;color:#64748b;padding-left:69px;margin-top:-4px">
+        指定某台车作为 Last 1 后，统计窗口将截至该台车并以其偏差作为 Last 1 展示
+      </div>
+    </div>
+    <div class="sample-pop-foot">
+      <span id="spSamplePreview" class="mono" style="font-size:11px;color:#0369a1;font-weight:700">加载中...</span>
+      <div style="display:flex;gap:6px">
+        <button type="button" class="btn btn-sm" id="btnResetSampleScope">重置默认</button>
+        <button type="button" class="btn btn-sm btn-primary" id="btnApplySampleScope">✓ 应用并重算</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 打开测量对象对话框（品牌 -> 项目 -> 车间/供应商 -> 测量对象四级选择） -->
+  <div class="wide-modal-backdrop" id="objPickerBackdrop">
+    <div class="obj-picker-modal">
+      <div class="wide-modal-head">
+        <span>打开测量对象 <span style="font-size:11.5px;font-weight:500;opacity:0.8;margin-left:6px">品牌 → 项目 → 车间 / 供应商 → 测量对象</span></span>
+        <button class="btn btn-sm" id="btnCloseObjPicker">✕ 关闭</button>
+      </div>
+      <div style="padding:9px 12px;border-bottom:1px solid #e2e8f0;background:#fff;display:flex;flex-direction:column;gap:7px">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <input id="objPickerSearch" class="input" style="flex:1;min-width:210px" placeholder="检索品牌 / 项目 / 车间 / 供应商 / 测量对象..." autocomplete="off" />
+          <div id="objPickerOrgTypePills" style="display:flex;gap:4px">
+            <button class="filter-pill active" data-otype="ALL">全部归属</button>
+            <button class="filter-pill" data-otype="WORKSHOP">厂内车间</button>
+            <button class="filter-pill" data-otype="SUPPLIER">场外供应商</button>
+          </div>
+          <div id="objPickerSrcPills" style="display:flex;gap:4px">
+            <button class="filter-pill active" data-src="ALL">全部类型</button>
+            <button class="filter-pill" data-src="CMM">CMM</button>
+            <button class="filter-pill" data-src="FVS">FVS</button>
+            <button class="filter-pill" data-src="VISION">VISION</button>
+            <button class="filter-pill" data-src="COMPONENT">外协件</button>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;color:#475569">
+          <b style="color:#073b52">品牌</b>
+          <div id="objPickerBrandPills" style="display:flex;gap:4px;flex-wrap:wrap"></div>
+        </div>
+      </div>
+      <div class="obj-picker-body">
+        <div class="obj-picker-projects" id="objPickerProjects"></div>
+        <div style="display:flex;flex-direction:column;min-height:0;overflow:hidden">
+          <div id="objPickerUnitBar" class="obj-picker-unit-bar"></div>
+          <div class="obj-picker-objects" id="objPickerObjects"></div>
+        </div>
+      </div>
+      <div class="obj-picker-foot">
+        <div id="objPickerSelectionHint" style="font-size:12px;color:#475569">请选择右侧测量对象（支持双击直接打开）</div>
+        <div style="display:flex;gap:8px">
+          <button class="btn" id="btnCancelObjPicker">取消</button>
+          <button class="btn btn-primary" id="btnConfirmObjPicker">打开选中测量对象</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 全局 ⌘K 快捷搜索面板 -->
+  <div class="cmd-backdrop" id="cmdBackdrop">
+    <div class="cmd-modal">
+      <div class="cmd-input-row">
+        <svg class="ico" style="color:#64748b" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input id="cmdInput" class="cmd-input" placeholder="输入 VIN 号、测点编码、车身部位、功能尺寸或预警单号..." autocomplete="off" />
+        <span class="cmd-kbd">ESC</span>
+      </div>
+      <div class="cmd-results" id="cmdResults"></div>
+      <div class="cmd-foot">
+        <span><kbd>↑</kbd> <kbd>↓</kbd> 选择 · <kbd>↵</kbd> 直达 · <kbd>ESC</kbd> 关闭</span>
+        <span>支持 VIN / 测点 / 功能尺寸 / 预警</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 居中宽弹窗：多测点叠加趋势对比 (#7) & 单页诊断简报 (#8) -->
+  <div class="wide-modal-backdrop" id="wideModalBackdrop">
+    <div class="wide-modal">
+      <div class="wide-modal-head">
+        <span id="wideModalTitle">分析视图</span>
+        <div style="display:flex;gap:6px" class="no-print">
+          <button class="btn btn-sm" id="btnWideModalPrint" style="display:none">🖨 打印 / 另存 PDF</button>
+          <button class="btn btn-sm" id="btnCloseWideModal">✕ 关闭</button>
+        </div>
+      </div>
+      <div class="wide-modal-body" id="wideModalBody"></div>
+    </div>
+  </div>
+
+  <div id="drawerBackdrop" aria-hidden="true"></div>
+  <div class="slide-drawer" id="alertDrawer">
+    <div class="slide-drawer-head">
+      <span id="alertDrawerTitle">报警闭环处置</span>
+      <button class="btn btn-sm" id="btnCloseAlertDrawer">✕ 关闭</button>
+    </div>
+    <div class="slide-drawer-body" id="alertDrawerBody"></div>
+  </div>
+
+  <div class="slide-drawer" id="modalDrawer">
+    <div class="slide-drawer-head">
+      <span id="modalTitle">编辑</span>
+      <button class="btn btn-sm" id="btnCloseModal">✕ 关闭</button>
+    </div>
+    <div class="slide-drawer-body" id="modalBody"></div>
+  </div>
+
+  <dialog id="periodDetail" aria-labelledby="periodPoint">
+    <div class="card-title"><span id="periodPoint">测点改善评价</span><button class="btn btn-sm" id="periodClose">关闭 ✕</button></div>
+    <div id="periodBody"></div>
+  </dialog>
+  <div id="toastHost"></div>
+
+  <script src="/charts.js"></script>
+  <script src="/mesh-renderer.js"></script>
+  <script src="/card-layout.js"></script>
+  <script src="/engine3d.js?v=12"></script>
+  <script src="/carpet.js"></script>
+  <script src="/scene-assets.js"></script>
+  <script src="/monitoring.js?v=10"></script>
+  <script src="/engineering.js"></script>
+  <script src="/improvement.js"></script>
+  <script src="/cockpit.js"></script>
+  <script src="/benchmark.js"></script>
+  <script src="/rules.js"></script>
+  <script src="/app.js?v=12"></script>
+</body>
+</html>
