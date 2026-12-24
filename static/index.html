@@ -930,11 +930,19 @@
               </div>
             </div>
             <div class="form-group">
-              <label>每页卡片数上限（优先紧凑排布，空间不足时分页）</label>
+              <label>每页卡片数上限（支持 1 ~ 12 张精细配置，优先紧凑排布，超限自动分页）</label>
               <select id="setMaxCards">
+                <option value="1">最多 1 张</option>
+                <option value="2">最多 2 张</option>
+                <option value="3">最多 3 张</option>
                 <option value="4">最多 4 张</option>
+                <option value="5">最多 5 张</option>
                 <option value="6">最多 6 张</option>
+                <option value="7">最多 7 张</option>
                 <option value="8" selected>最多 8 张（推荐）</option>
+                <option value="9">最多 9 张</option>
+                <option value="10">最多 10 张</option>
+                <option value="11">最多 11 张</option>
                 <option value="12">最多 12 张</option>
               </select>
             </div>
@@ -1162,7 +1170,7 @@
 
   <script src="/charts.js"></script>
   <script src="/mesh-renderer.js"></script>
-  <script src="/card-layout.js"></script>
+  <script src="/card-layout.js?v=13"></script>
   <script src="/engine3d.js?v=12"></script>
   <script src="/carpet.js"></script>
   <script src="/scene-assets.js"></script>
@@ -1172,6 +1180,6 @@
   <script src="/cockpit.js"></script>
   <script src="/benchmark.js"></script>
   <script src="/rules.js"></script>
-  <script src="/app.js?v=12"></script>
+  <script src="/app.js?v=13"></script>
 </body>
 </html>

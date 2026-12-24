@@ -99,6 +99,8 @@ python3 server.py --host 0.0.0.0 --port 8003 --db data/dqms.sqlite3 \
   --tls-cert /path/to/fullchain.pem --tls-key /path/to/server.key
 ```
 
+> 完整的 Linux `systemd` 常驻服务、Nginx + HTTPS 反向代理、Windows NSSM、每日自动热备份与客户现场交付验收清单，请参阅 **[企业内网私有化部署与交付手册 (docs/DEPLOYMENT.md)](docs/DEPLOYMENT.md)**。
+
 ### 在线热备份与恢复
 
 系统提供基于 SQLite 在线备份 API 与完整性校验的维护工具（版本升级前亦会自动生成 `.bak` 备份）：

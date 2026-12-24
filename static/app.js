@@ -156,7 +156,7 @@
       navMode: localStorage.getItem('vdqs_nav_mode') || (/Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent || '') ? 'mac' : 'catia'),
       pointDepthMode: localStorage.getItem('vdqs_depth_mode') || 'occluded',
       pointSize: Math.max(1, Math.min(100, parseInt(localStorage.getItem('vdqs_point_size') || '50', 10) || 50)),
-      maxCards: parseInt(localStorage.getItem('vdqs_max_cards') || '8', 10),
+      maxCards: Math.max(1, Math.min(12, parseInt(localStorage.getItem('vdqs_max_cards') || '8', 10) || 8)),
       watermark: true,
     }
   };
@@ -1285,8 +1285,9 @@
       const card = document.createElement('div');
       card.className = 'callout-card';
       card.classList.toggle('is-compact',compact);
-      card.style.setProperty('--card-height',(compact?window.CardLayout.small:window.CardLayout.large)+'px');
-      const chartHeight=compact?Math.max(32,window.CardLayout.small-32-rows.length*13-(showMeta?15:0)):68;
+      const compactH=cardBox.small || window.CardLayout.small;
+      card.style.setProperty('--card-height',(compact?compactH:window.CardLayout.large)+'px');
+      const chartHeight=compact?Math.max(26,compactH-32-rows.length*13-(showMeta?15:0)):68;
       card.dataset.itemId = id;
       card.classList.toggle('focused',id===viewport.focusId);
       card.style.zIndex=String(meta.z || 0);
@@ -3664,7 +3665,7 @@
       localStorage.setItem(compactStorageKey(),JSON.stringify(selected));
       state.settings.pointDepthMode = $('setDepthMode').value || 'occluded';
       state.settings.pointSize = Math.max(1, Math.min(100, parseInt($('setPointSize').value, 10) || 50));
-      state.settings.maxCards = parseInt($('setMaxCards').value, 10) || 8;
+      state.settings.maxCards = Math.max(1, Math.min(12, parseInt($('setMaxCards').value, 10) || 8));
       localStorage.setItem('vdqs_depth_mode', state.settings.pointDepthMode);
       localStorage.setItem('vdqs_point_size', String(state.settings.pointSize));
       localStorage.setItem('vdqs_max_cards', String(state.settings.maxCards));

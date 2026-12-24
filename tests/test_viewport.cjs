@@ -49,17 +49,19 @@ for (const w of [360, 640, 738, 998, 1500]) {
   }
 }
 
-// A normal desktop and a tall single-column canvas should both fit eight.
-for (const [w,h] of [[738,632],[898,812],[998,872],[578,992],[1378,992]]) {
-  for (const limit of [4,6,8]) {
+// A normal desktop and a tall single-column canvas should fit 1..12 limits accurately.
+for (const [w,h] of [[738,632],[898,686],[898,812],[998,872],[578,992],[1378,992]]) {
+  for (const limit of [1,2,3,4,5,6,7,8,9,10,11,12]) {
+    if (w < 664 && limit > 8) continue;
     const page=CardLayout.layout(w,h,limit);
     assert.equal(page.capacity,limit,`${w}x${h} should fit ${limit}`);
-    assert.ok([92,218].includes(page.height));
+    assert.ok(page.height===218 || (page.height>=74 && page.height<=92));
     const few=CardLayout.layout(w,h,limit,false,1);
     assert.equal(few.capacity,limit);
     assert.equal(few.height,218);
   }
 }
+assert.equal(CardLayout.layout(898,686,12).capacity,12);
 assert.equal(CardLayout.layout(898,812,12).capacity,12);
 const single=[['A',{}]];
 CardLayout.place(single,CardLayout.layout(898,812,8,false,1),()=>({sx:870,sy:60}),true);
@@ -71,7 +73,7 @@ assert.ok(narrow.slots.every(s=>s.x+narrow.width<=898-392));
 // Eliminate the intermediate height even on canvases that previously compressed the table.
 for(const h of [632,712,812,872,992,1090,1210]) {
   const box=CardLayout.layout(898,h,8);
-  assert.equal(box.height,h<1038?92:218);
+  assert.equal(box.height,h<952?92:218);
 }
 for (const w of [578,738,998]) {
   for (const h of [350,632,812,992]) {
@@ -82,7 +84,7 @@ for (const w of [578,738,998]) {
       for (const {box,entries:items} of pages) {
         assert.ok(items.length>0 && items.length<=8);
         CardLayout.place(items,box,()=>null,true);
-        const rects=items.map(([,m])=>({x:m.x,y:m.y,height:CardLayout.isCompact(m,box.height)?92:218}));
+        const rects=items.map(([,m])=>({x:m.x,y:m.y,height:CardLayout.isCompact(m,box.height)?(box.small||92):218}));
         for(const a of rects) {
           assert.ok(a.y>=0 && a.y+a.height<=h);
           for(const b of rects) if(a!==b && a.x===b.x) assert.ok(a.y+a.height<=b.y || b.y+b.height<=a.y);

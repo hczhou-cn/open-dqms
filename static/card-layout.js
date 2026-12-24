@@ -1,7 +1,7 @@
 // Automatic slots reserve the toolbar and centre. Manual placement uses the entire canvas.
 (function(global) {
   'use strict';
-  const width=252,gap=10,top=58,rowGap=6,small=92,large=218;
+  const width=252,gap=10,top=48,rowGap=6,small=92,minSmall=74,large=218;
   const metrics=['USL','Area','LSL','Mean','Range','CP','PP','CPK','PPK','Last 1','6σ','Pass%'];
   const fields=metrics.concat('trend','meta');
   const defaults=['PP','CPK','PPK','Last 1','trend'];
@@ -24,14 +24,27 @@
     return height<large && !meta.showDetail;
   }
 
+  function normalizeLimit(limit) {
+    const n=Number(limit);
+    return Number.isInteger(n) && n>=1 && n<=12 ? n : 8;
+  }
+
   function layout(w,h,limit,drawer=false,count=limit,expanded=0) {
+    const reqLimit=normalizeLimit(limit);
     const right=Math.max(width+2*gap,w-(drawer?392:0));
     const cols=right>=2*width+160?2:1;
-    const available=Math.max(small,h-top-90);
+    const bottomReserve=cols>=2?14:46;
+    const available=Math.max(minSmall,h-top-bottomReserve);
     const rowsFor=size=>Math.floor((available+rowGap)/(size+rowGap));
-    const capacity=Math.min(cols*rowsFor(small),[4,6,8,12].includes(limit)?limit:8);
+    let smallHeight=small;
+    if(cols*rowsFor(small)<reqLimit) {
+      const targetRows=Math.ceil(reqLimit/cols);
+      const fitted=Math.floor((available-(targetRows-1)*rowGap)/targetRows);
+      smallHeight=Math.max(minSmall,Math.min(small,fitted));
+    }
+    const capacity=Math.max(1,Math.min(cols*rowsFor(smallHeight),reqLimit));
     const visible=Number.isFinite(count)?Math.min(count,capacity):capacity;
-    const height=visible<=cols*rowsFor(large)?large:small;
+    const height=visible<=cols*rowsFor(large)?large:smallHeight;
     const columns=Array.from({length:cols},()=>({used:0,sizes:[]}));
     // Place the requested large cards first, then balance the remaining slots.
     for(let i=0;i<visible;i++) {
@@ -49,14 +62,14 @@
     const slots=[];
     columns.forEach(({used,sizes},index)=>{
       const x=index?right-width-gap:gap;
-      const extra=(available-used+rowGap)/Math.max(1,sizes.length-1);
-      let y=Math.min(top,h-(sizes[0] || small));
+      const extra=sizes.length>1?Math.max(0,(available-used+rowGap)/(sizes.length-1)):0;
+      let y=Math.min(top,Math.max(0,h-(sizes[0] || smallHeight)));
       for(const size of sizes) {
         slots.push({x,y:Math.round(y),height:size});
         y+=size+rowGap+extra;
       }
     });
-    return {width,height,capacity,slots,right,bottom:top+available,top};
+    return {width,height,small:smallHeight,capacity,slots,right,bottom:top+available,top};
   }
 
   function paginate(entries,w,h,limit,drawer=false) {
@@ -70,7 +83,7 @@
       while(true) {
         const expanded=group.filter(([,m])=>!isCompact(m,small)).length;
         box=layout(w,h,limit,drawer,group.length,expanded);
-        if(box.slots.length>=group.length) break;
+        if(box.slots.length>=group.length || group.length<=1) break;
         group.pop();
       }
       pages.push({entries:group,box});
@@ -155,8 +168,9 @@
   function place(entries,box,anchor,reset) {
     const manual=entries.filter(([,m])=>m.manual).map(([,m])=>m);
     const slots=box.slots.slice();
+    const smallH=box.small || small;
     const pending=entries.filter(([,m])=>!m.manual).map(([id,m])=>({
-      m,p:anchor(id),size:isCompact(m,box.height)?small:large
+      m,p:anchor(id),size:isCompact(m,box.height)?smallH:large
     }));
     pending.sort((a,b)=>b.size-a.size || (a.p?.sy||0)-(b.p?.sy||0));
     for(const {m,p,size} of pending) {
