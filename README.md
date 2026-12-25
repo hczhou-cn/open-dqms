@@ -3,10 +3,15 @@
 > **Dimensional Quality Management System (Open-Source Edition)**  
 > 面向离散制造业（汽车白车身 BIW、动力总成、冲压、压铸、航空航天及精密机加工）的 **零依赖、私有化、全栈开源三维尺寸数据管理与质量分析解决方案**。
 
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-open--dqms.onrender.com-0284c7?logo=render&logoColor=white)](https://open-dqms.onrender.com/)
 [![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776ab?logo=python&logoColor=white)](https://www.python.org/)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-0%20External%20Packages-16a34a)](#技术架构与零依赖设计)
 [![Database](https://img.shields.io/badge/Storage-SQLite%20WAL-003b57?logo=sqlite&logoColor=white)](https://www.sqlite.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-f59e0b.svg)](LICENSE)
+
+> **在线体验（Live Demo）**：👉 **[https://open-dqms.onrender.com/](https://open-dqms.onrender.com/)**  
+> 演示账号：`dqe.demo`（尺寸工程师） / `sys.admin`（管理员） · 密码：`dqms2026`  
+> *（托管于 Render 免费云沙盒，首次访问唤醒约需 15~30 秒，服务重启后演示数据自动重置）*
 
 ---
 
