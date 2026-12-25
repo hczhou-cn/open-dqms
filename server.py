@@ -8,6 +8,7 @@ import gzip
 import base64
 import json
 import mimetypes
+import os
 import sys
 import time
 import sqlite3
@@ -199,7 +200,10 @@ class VDQSRequestHandler(BaseHTTPRequestHandler):
             f"{cname}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={28800 if user else 0}"
         )
 
-        if isinstance(self.connection, ssl.SSLSocket):
+        if (
+            isinstance(self.connection, ssl.SSLSocket)
+            or self.headers.get("X-Forwarded-Proto", "").split(",", 1)[0].strip().lower() == "https"
+        ):
             self.session_cookie += "; Secure"
 
     def _current_user(self, svc):
@@ -849,10 +853,15 @@ def _match(path: str, pattern: str):
 
 
 def create_server(
-    host: str = "127.0.0.1", port: int = DEFAULT_PORT, db_path: Optional[Path] = None, quiet: bool = False, demo: bool = False
+    host: str = "127.0.0.1",
+    port: int = DEFAULT_PORT,
+    db_path: Optional[Path] = None,
+    quiet: bool = False,
+    demo: bool = False,
+    public_demo: bool = False,
 ) -> VDQSHTTPServer:
-    if demo and (host != "127.0.0.1" or not db_path or db_path.exists()):
-        raise ValueError("演示模式仅允许本机新建临时库")
+    if demo and ((host != "127.0.0.1" and not public_demo) or not db_path or db_path.exists()):
+        raise ValueError("演示模式仅允许本机新建临时库（云端托管请显式启用 --public-demo）")
     target_db = db_path or (APP_DIR / "data" / "vdqs.sqlite3")
     srv = VDQSHTTPServer(
         (host, port), VDQSRequestHandler, target_db, APP_DIR / "static", APP_DIR / "sample_files", demo=demo
@@ -862,17 +871,20 @@ def create_server(
 
 
 def main() -> None:
+    env_port = int(os.environ.get("PORT", str(DEFAULT_PORT))) if os.environ.get("PORT", "").isdigit() else DEFAULT_PORT
     parser = argparse.ArgumentParser(description="Run DQMS Full-Stack Dimensional Quality Management Server.")
-    parser.add_argument("--demo", action="store_true", help="本机隔离演示，退出后丢弃本次数据")
+    parser.add_argument("--demo", action="store_true", help="隔离临时演示库，退出后丢弃本次数据")
+    parser.add_argument("--public-demo", action="store_true", help="显式允许演示模式监听非本机地址（用于云端沙盒/演示站托管）")
     parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="监听端口，默认 %(default)s")
+    parser.add_argument("--port", type=int, default=env_port, help="监听端口，默认读取 PORT 环境变量或 %(default)s")
     parser.add_argument("--tls-cert", type=Path, help="HTTPS 证书链 PEM 文件")
     parser.add_argument("--tls-key", type=Path, help="HTTPS 私钥 PEM 文件")
     parser.add_argument("--db", default=None, help="Path to SQLite database file")
     args = parser.parse_args()
+    public_demo = bool(args.public_demo or os.environ.get("DQMS_PUBLIC_DEMO") == "1")
 
-    if args.demo and (args.db or args.host != "127.0.0.1"):
-        parser.error("演示模式仅允许本机临时库")
+    if args.demo and (args.db or (args.host != "127.0.0.1" and not public_demo)):
+        parser.error("演示模式默认仅允许本机临时库；若需云端公开演示站托管，请显式附加 --public-demo")
     if bool(args.tls_cert) != bool(args.tls_key):
         parser.error("HTTPS 必须同时提供证书和私钥")
     context = None
@@ -885,13 +897,13 @@ def main() -> None:
             parser.error(f"无法加载 HTTPS 证书或私钥，请检查文件和配对关系 ({type(exc).__name__})")
     tmp = TemporaryDirectory() if args.demo else None
     db_path = Path(tmp.name) / "demo.db" if tmp else (Path(args.db) if args.db else None)
-    srv = create_server(args.host, args.port, db_path, demo=args.demo)
+    srv = create_server(args.host, args.port, db_path, demo=args.demo, public_demo=public_demo)
     if context:
         # Defer the handshake to the request worker, keeping the accept loop responsive.
         srv.socket = context.wrap_socket(srv.socket, server_side=True, do_handshake_on_connect=False)
     scheme = "https" if context else "http"
     login_host = "localhost" if args.host == "127.0.0.1" else args.host
-    mode = "本机临时演示" if args.demo else "持久库，请使用独立账号密码"
+    mode = "云端公开演示站" if (args.demo and public_demo) else ("本机临时演示" if args.demo else "持久库，请使用独立账号密码")
     print(f"[DQMS] Server running at {scheme}://{login_host}:{srv.server_port}/ ({mode})")
     print(f"[DQMS] SQLite DB: {srv.db_path}")
     print(f"[DQMS] CMM sample files: {APP_DIR / 'sample_files'}")

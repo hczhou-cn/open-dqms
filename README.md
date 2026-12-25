@@ -58,7 +58,15 @@
 
 ## 30 秒快速体验（演示模式）
 
-无需安装任何第三方 Python 包或 Node.js 环境，只需 **Python 3.9+**：
+### 方式 A：一键免费部署云端在线演示站（Render，无需本地电脑开机）
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/hczhou-cn/open-dqms)
+
+点击上方按钮并关联本仓库即可在约 1 分钟内获得独立的免费 HTTPS 分享链接（自动读取 `render.yaml`，服务重启后演示数据自动重置，默认账号 `dqe.demo` / 密码 `dqms2026`）。
+
+### 方式 B：本机零依赖直跑（Python 3.9+）
+
+无需安装任何第三方 Python 包或 Node.js 环境：
 
 ```bash
 git clone https://github.com/hczhou-cn/open-dqms.git

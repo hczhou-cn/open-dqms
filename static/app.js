@@ -378,7 +378,7 @@
         const health = await api('/api/v1/health');
         if (health.demo) {
           $('loginName').value = 'dqe.demo';
-          $('loginHint').textContent = '本机临时演示　密码 dqms2026。停止服务后演示数据清空。';
+          $('loginHint').textContent = '演示模式　默认账号 dqe.demo · 密码 dqms2026（服务重启后数据自动重置）';
         } else {
           $('loginHint').textContent = '当前连接持久库，请使用独立账号密码登录。演示密码仅适用于临时演示服务。';
         }

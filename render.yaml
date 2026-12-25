@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: open-dqms
+    runtime: python
+    plan: free
+    buildCommand: ""
+    startCommand: python3 server.py --demo --public-demo --host 0.0.0.0
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.11"
+      - key: PYTHONUNBUFFERED
+        value: "1"
