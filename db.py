@@ -328,7 +328,7 @@ CREATE TABLE IF NOT EXISTS viewpoint_bookmarks (
 """
 
 
-SCHEMA_VERSION = 10
+SCHEMA_VERSION = 11
 
 
 def backup_database(path: Path, destination: Path) -> None:
@@ -728,6 +728,56 @@ def _install_v10(conn: sqlite3.Connection) -> None:
     conn.execute("PRAGMA user_version=10")
 
 
+def _install_v11(conn: sqlite3.Connection) -> None:
+    """Upgrade v10 -> v11: add AI Workbench settings, per-user sessions & grounded message history."""
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS ai_settings (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            provider TEXT NOT NULL DEFAULT 'BUILTIN' CHECK (provider IN ('BUILTIN', 'OPENAI_COMPATIBLE')),
+            base_url TEXT NOT NULL DEFAULT '',
+            model_name TEXT NOT NULL DEFAULT '',
+            api_key TEXT NOT NULL DEFAULT '',
+            temperature REAL NOT NULL DEFAULT 0.2,
+            timeout_sec INTEGER NOT NULL DEFAULT 30,
+            updated_by TEXT NOT NULL DEFAULT '',
+            updated_at TEXT NOT NULL
+        )
+    """)
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    conn.execute(
+        """INSERT OR IGNORE INTO ai_settings
+           (id, provider, base_url, model_name, api_key, temperature, timeout_sec, updated_by, updated_at)
+           VALUES (1, 'BUILTIN', '', '', '', 0.2, 30, 'system', ?)""",
+        (now,),
+    )
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS ai_sessions (
+            id TEXT PRIMARY KEY,
+            username TEXT NOT NULL,
+            title TEXT NOT NULL,
+            object_id TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+    """)
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_ai_sessions_user ON ai_sessions(username, updated_at DESC)")
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS ai_messages (
+            id TEXT PRIMARY KEY,
+            session_id TEXT NOT NULL REFERENCES ai_sessions(id) ON DELETE CASCADE,
+            role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
+            content TEXT NOT NULL,
+            cards_json TEXT NOT NULL DEFAULT '[]',
+            actions_json TEXT NOT NULL DEFAULT '[]',
+            tool_trace_json TEXT NOT NULL DEFAULT '[]',
+            engine_mode TEXT NOT NULL DEFAULT 'BUILTIN',
+            created_at TEXT NOT NULL
+        )
+    """)
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_ai_messages_session ON ai_messages(session_id, created_at ASC)")
+    conn.execute("PRAGMA user_version=11")
+
+
 def init_db(db_path: Path, seed: bool = False) -> sqlite3.Connection:
     conn = get_connection(db_path)
     try:
@@ -779,9 +829,12 @@ def init_db(db_path: Path, seed: bool = False) -> sqlite3.Connection:
         if version >= 9:
             if "dict_items" not in tables:
                 raise RuntimeError("数据字典表结构缺失，原库已保留")
-        if version == SCHEMA_VERSION:
+        if version >= 10:
             if "ontology_links" not in tables:
                 raise RuntimeError("质量本体关系表结构缺失，原库已保留")
+        if version == SCHEMA_VERSION:
+            if not {"ai_settings", "ai_sessions", "ai_messages"} <= tables:
+                raise RuntimeError("AI 工作台表结构缺失，原库已保留")
             conn.execute("PRAGMA journal_mode = WAL")
             return conn
         if tables:
@@ -830,6 +883,8 @@ def init_db(db_path: Path, seed: bool = False) -> sqlite3.Connection:
             _install_v9(conn)
         if version < 10:
             _install_v10(conn)
+        if version < 11:
+            _install_v11(conn)
         if conn.execute("PRAGMA foreign_key_check").fetchone():
             raise RuntimeError("数据库升级外键检查未通过，已回滚")
         conn.commit()

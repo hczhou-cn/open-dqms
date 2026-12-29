@@ -47,6 +47,11 @@
 
 ![DQMS 质量本体与数据字典图谱](docs/screenshots/ontology_graph.png)
 
+### 4. 尺寸质量 AI 工作台（本体 × 统计联合根因诊断 + 3D 联动 + NL2Formula）
+支持独立三栏 AI 工作台与全局 `⌘J` 右侧副驾驶，所有数值 100% 由后端确定性引擎计算（零幻觉），支持 3D 视口联动高亮/弹卡、本体置信度根因推理、自然语言创建功能尺寸、一键起草早会简报与 8D 报告，并可在系统设置中无缝切换内置离线引擎、云端大模型或工厂内网 Ollama / vLLM。
+
+![DQMS 尺寸质量 AI 工作台](docs/screenshots/ai_workbench.png)
+
 ---
 
 ## 核心功能模块
@@ -179,6 +184,7 @@ python3 -m unittest discover -s tests -v
 - [x] 6 大主流三坐标接口解析、异常隔离区与逻辑红冲闭环
 - [x] AIAG-VDA SPC、地毯图、六合图、驾驶舱、多维对标与分层报警规则中心
 - [x] 质量本体与数据字典中心（Phase 1：11 类实体 + 语义图谱 + 报警根因推荐闭环）
+- [x] 尺寸质量 AI 工作台（Phase 1：3D 联动查数 + 本体×统计根因诊断 + NL2Formula + 早会简报与 8D 草稿 + 内网 Ollama / OpenAI 兼容双模）
 - [ ] PostgreSQL / TimescaleDB 分布式存储适配器（面向千万级实测记录的多基地集团部署）
 - [ ] STEP / JT 商业与开源转码微服务插件接口（Open CASCADE / HOOPS Exchange）
 - [ ] 多智能体尺寸根因诊断助手（结合质量本体图谱与 SPC 变点自动生成 8D 报告草稿）

@@ -7,6 +7,7 @@
 
   const VIEW_META = {
     view_3d: { group: '3d', label: '三维展示 3D' },
+    view_ai: { group: 'ai', label: 'AI 工作台' },
     view_benchmark: { group: 'analysis', label: '多维度对标分析' },
     view_cockpit: { group: 'analysis', label: '尺寸质量驾驶舱' },
     view_carpet: { group: 'analysis', label: '地毯图' },
@@ -323,7 +324,7 @@
     const p = u.perms;
     const access = {
       view_upload: canUploadView(), view_rbac: u.role_id === 'admin' && p.manageRbac,
-      view_3d: p.view3d, view_sixpack: p.viewAnalytics, view_spc: p.viewAnalytics,
+      view_3d: p.view3d, view_ai: !!(p.view3d || p.viewAnalytics || p.ackAlert), view_sixpack: p.viewAnalytics, view_spc: p.viewAnalytics,
       view_rules: !!(p.view3d || p.viewAnalytics || p.ackAlert || p.editMasterData || p.editFuncDim || p.manageRbac),
       view_benchmark: p.viewAnalytics, view_cockpit: p.viewAnalytics, view_carpet: p.viewAnalytics, view_funcdim: p.editFuncDim, view_colors: p.editColorScale,
       view_dictionary: !!(p.manageDictionary || p.editMasterData),
@@ -550,6 +551,7 @@
         if ($('navMode')) $('navMode').value = state.settings.navMode;
         if (viewport) viewport.setNavMode(state.settings.navMode);
         renderNavPresets();
+    if (aiWorkbench) aiWorkbench.loadAiSettingsIntoForm();
         toast(`三维操控模式已切换为：${NAV_PRESETS.find(x => x.id === state.settings.navMode)?.title}`, 'ok');
       });
     });
@@ -557,6 +559,7 @@
 
   function renderSystemSettings() {
     renderNavPresets();
+    if (aiWorkbench) aiWorkbench.loadAiSettingsIntoForm();
     $('setDepthMode').value = state.settings.pointDepthMode || 'occluded';
     const psz = Math.max(1, Math.min(100, state.settings.pointSize || 50));
     $('setPointSize').value = String(psz);
@@ -703,6 +706,7 @@
       ${pinnedInSel > 0 ? `<button class="ctx-item" id="ctxBatchUnpin">✕ 关闭已选统计卡片 (${pinnedInSel} 张)</button>` : ''}
       ${cnt >= 2 ? `<button class="ctx-item" id="ctxSelCompare">📈 多测点同图叠加对比 (${Math.min(cnt, 6)} 点)</button>` : ''}
       <button class="ctx-item" id="ctxSelExport">⬇ 导出已选测点 CSV (${cnt} 点)</button>
+      <button class="ctx-item" id="ctxSelAiDiag" style="color:#0369a1;font-weight:700">✨ AI 本体联合根因诊断 (${cnt} 点)</button>
       <div class="ctx-sep"></div>
       <button class="ctx-item" id="ctxSelClear" style="color:#dc2626">✕ 清除选中与梯度色差</button>
     `;
@@ -716,6 +720,13 @@
     if ($('ctxBatchUnpin')) $('ctxBatchUnpin').onclick = () => { closePointCtxMenu(); batchUnpinCalloutCards(selIds); };
     if ($('ctxSelCompare')) $('ctxSelCompare').onclick = () => { closePointCtxMenu(); openMultiPointCompare(selIds); };
     $('ctxSelExport').onclick = () => { closePointCtxMenu(); exportSelectedPointsCsv(selIds); };
+    if ($('ctxSelAiDiag')) $('ctxSelAiDiag').onclick = () => {
+      closePointCtxMenu();
+      const codes = selIds.slice(0, 4).map(id => state.sceneData?.points.find(p => p.id === id)?.point_code || id).join('、');
+      aiWorkbench?.openCopilot(`请结合统计洞察、夹具/RPS 与质量本体对选中测点（${codes}）进行联合根因诊断`, {
+        object_id: state.activeObjectId, selected_point_ids: selIds,
+      });
+    };
     $('ctxSelClear').onclick = clearSelectedPoints;
   }
 
@@ -742,6 +753,7 @@
       <div class="ctx-sep"></div>
       <button class="ctx-item" id="ctxAddFd">${inBuilder ? '➖ 从功能尺寸构建器移除' : '➕ 添加到功能尺寸构建器'}</button>
       <button class="ctx-item" id="ctxCorr">🔗 同源波动根因分析 (3D 关联连线)</button>
+      <button class="ctx-item" id="ctxAiDiag" style="color:#0369a1;font-weight:700">✨ AI 本体联合根因诊断${cnt > 1 ? ` (${cnt} 点)` : ''}</button>
       <button class="ctx-item" id="ctxOpenSix">📊 穿透至测点六合图 (6-Pack)</button>
       <button class="ctx-item" id="ctxFocusPt">🎯 聚焦居中该测点</button>
       ${(state.boxSelectedIds.size > 0 || state.gradientMethod) ? `<div class="ctx-sep"></div><button class="ctx-item" id="ctxClearGrad" style="color:#dc2626">✕ 清除选中与梯度色差</button>` : ''}
@@ -759,6 +771,13 @@
     $('ctxExportSel').onclick = () => { closePointCtxMenu(); exportSelectedPointsCsv(targetIds); };
     $('ctxAddFd').onclick = () => { closePointCtxMenu(); toggleBuilderPoint(pt.id); };
     $('ctxCorr').onclick = () => { closePointCtxMenu(); showPointCorrelations(pt.id); };
+    if ($('ctxAiDiag')) $('ctxAiDiag').onclick = () => {
+      closePointCtxMenu();
+      const codes = targetIds.slice(0, 4).map(id => state.sceneData?.points.find(p => p.id === id)?.point_code || id).join('、');
+      aiWorkbench?.openCopilot(`请结合统计洞察、夹具/RPS 与质量本体对测点 ${codes} 进行联合根因诊断`, {
+        object_id: state.activeObjectId, selected_point_ids: targetIds,
+      });
+    };
     $('ctxOpenSix').onclick = () => { closePointCtxMenu(); openSixPack(state.activeObjectId, 'point', pt.id); };
     $('ctxFocusPt').onclick = () => { closePointCtxMenu(); locatePoint(pt.id); };
   }
@@ -2129,6 +2148,70 @@
     reload:renderBatchSPC, six:(oid,pid)=>openSixPack(oid,'point',pid),
     locate:(oid,pid)=>window.__jump3DPoint(oid,pid,'point')});
 
+  const aiWorkbench = window.DQMS_AI?.create({
+    api,
+    toast,
+    switchView,
+    getContext() {
+      return {
+        object_id: state.activeObjectId || '',
+        selected_point_ids: Array.from(state.boxSelectedIds || []),
+        window_n: state.sampleScope?.windowN || 30,
+        shift: state.sampleScope?.shift || 'ALL',
+      };
+    },
+    async executeAction(act) {
+      if (!act) return;
+      if (act.type === 'open_view' && act.view) {
+        await switchView(act.view, act.object_id || state.activeObjectId);
+        return;
+      }
+      if (act.type === 'open_sixpack' && act.point_id) {
+        aiWorkbench?.closeCopilot();
+        await openSixPack(act.object_id || state.activeObjectId, 'point', act.point_id);
+        return;
+      }
+      if (act.type === 'highlight_3d' && Array.isArray(act.point_ids)) {
+        const oid = act.object_id || state.activeObjectId;
+        if (state.activeView !== 'view_3d' || state.activeObjectId !== oid) {
+          await switchView('view_3d', oid);
+        }
+        state.boxSelectedIds = new Set(act.point_ids);
+        if (viewport) {
+          viewport.setSelectedPointIds(state.boxSelectedIds);
+          if (act.point_ids[0]) locatePoint(act.point_ids[0]);
+        }
+        renderLeftSidebar();
+        toast(`已在 3D 视口高亮 ${act.point_ids.length} 个目标测点`, 'ok');
+        return;
+      }
+      if (act.type === 'pin_cards' && Array.isArray(act.point_ids)) {
+        const oid = act.object_id || state.activeObjectId;
+        if (state.activeView !== 'view_3d' || state.activeObjectId !== oid) {
+          await switchView('view_3d', oid);
+        }
+        batchPinCalloutCards(act.point_ids);
+        if (act.point_ids[0]) locatePoint(act.point_ids[0]);
+        toast(`已在 3D 视口弹出 ${act.point_ids.length} 张统计卡片`, 'ok');
+        return;
+      }
+      if (act.type === 'show_corr' && act.point_id) {
+        const oid = act.object_id || state.activeObjectId;
+        if (state.activeView !== 'view_3d' || state.activeObjectId !== oid) {
+          await switchView('view_3d', oid);
+        }
+        await showPointCorrelations(act.point_id);
+        return;
+      }
+      if (act.type === 'refresh_fd_3d') {
+        const oid = act.object_id || state.activeObjectId;
+        await switchView('view_3d', oid);
+        await loadObjectInto3D(oid, true, true);
+        if (act.fd_id) pinCalloutCard(act.fd_id, 'fd');
+      }
+    },
+  });
+
   async function renderBatchSPC() {
     const request=++batchRequest;
     state.lastSpcData=null;
@@ -3302,6 +3385,7 @@
   function updateTopNavHighlight(viewId) {
     const meta = VIEW_META[viewId] || VIEW_META.view_3d;
     $('navBtn3d').classList.toggle('active', meta.group === '3d');
+    if ($('navBtnAi')) $('navBtnAi').classList.toggle('active', meta.group === 'ai');
     $('ddAnalysis').querySelector('.nav-dd-trigger').classList.toggle('active', meta.group === 'analysis');
     $('ddManage').querySelector('.nav-dd-trigger').classList.toggle('active', meta.group === 'manage');
     $('lblAnalysis').textContent = meta.group === 'analysis' ? `尺寸分析 · ${meta.label}` : '尺寸分析';
@@ -3323,6 +3407,7 @@
       setTimeout(() => viewport && viewport.resize(), 20);
       await loadObjectInto3D(objectId, false, sameObject);
     }
+    else if (viewId === 'view_ai' && aiWorkbench) await aiWorkbench.enter();
     else if (viewId === 'view_benchmark') await benchmark.enter();
     else if (viewId === 'view_cockpit') await cockpit.enter();
     else if (viewId === 'view_carpet') await renderCarpetPlot();
@@ -3536,6 +3621,7 @@
 
     // Grouped Top Navigation Bar dropdowns & clicks
     $('navBtn3d').addEventListener('click', () => switchView('view_3d'));
+    $('navBtnAi')?.addEventListener('click', () => switchView('view_ai'));
     document.querySelectorAll('.nav-dd-trigger').forEach(btn => {
       btn.addEventListener('click', e => {
         e.stopPropagation();

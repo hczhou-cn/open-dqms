@@ -39,7 +39,7 @@ def check_database(path):
         if conn.execute("PRAGMA foreign_key_check").fetchone():
             raise ValueError("存在外键不一致")
         conn.execute("SELECT brand, org_unit_type, org_unit_name, production_line FROM org_objects LIMIT 1").fetchone()
-        for table in ("dict_items", "ontology_links", "measurement_values", "current_values", "sample_index", "rule_hits", "alert_profiles", "audit_logs"):
+        for table in ("dict_items", "ontology_links", "ai_settings", "ai_sessions", "measurement_values", "current_values", "sample_index", "rule_hits", "alert_profiles", "audit_logs"):
             conn.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone()
         if not conn.execute("SELECT 1 FROM users WHERE role_id='admin' AND status='ACTIVE'").fetchone():
             raise ValueError("没有启用的管理员账号")

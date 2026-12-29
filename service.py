@@ -19,6 +19,7 @@ from functional_service import FunctionalService
 from analysis_service import AnalysisService
 from alert_service import AlertService
 from dictionary_service import DictionaryService
+from ai_workbench import AIWorkbenchService
 
 
 def benchmark_fields(payload, defaults):
@@ -51,7 +52,14 @@ def _validate_single_line(value: Any, label: str, required: bool = False) -> str
 
 
 class VDQSService(
-    AccessService, SceneService, IngestionService, FunctionalService, AnalysisService, AlertService, DictionaryService
+    AccessService,
+    SceneService,
+    IngestionService,
+    FunctionalService,
+    AnalysisService,
+    AlertService,
+    DictionaryService,
+    AIWorkbenchService,
 ):
 
     def __init__(self, conn: sqlite3.Connection, initialize=True):

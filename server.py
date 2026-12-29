@@ -305,8 +305,16 @@ class VDQSRequestHandler(BaseHTTPRequestHandler):
                         body.get("content", ""), body.get("interface_type", "AUTO"),
                     )
                     return self._send_json(res, 201)
+                if method == "POST" and path == "/api/v1/ai/chat":
+                    # Run grounded tool reads & optional outbound LLM call outside SQLite write lock.
+                    user = self._current_user(svc)
+                    body = self._read_json()
+                    res = svc.ai_chat(user, body)
+                    return self._send_json(res, 200)
                 # Snapshot reads. Each mutation begins before authorization and commits before success.
-                read_only = method == "GET" or (method == "POST" and path == "/api/v1/alert-rules")
+                read_only = method == "GET" or (
+                    method == "POST" and path in ("/api/v1/alert-rules", "/api/v1/ai/settings/test")
+                )
                 conn.execute("BEGIN" if read_only else "BEGIN IMMEDIATE")
                 self.request_db = conn
                 user = self._current_user(svc)
@@ -528,6 +536,23 @@ class VDQSRequestHandler(BaseHTTPRequestHandler):
         if method == "DELETE" and m_bm:
             self._send_json(svc.delete_bookmark(user, m_bm[0]))
             return
+
+        # AI Workbench & Copilot
+        if path == "/api/v1/ai/overview" and method == "GET":
+            return self._send_json(svc.get_ai_overview(user, qs.get("object_id")))
+        if path == "/api/v1/ai/settings":
+            if method == "GET":
+                return self._send_json(svc.get_ai_settings(user))
+            if method == "PUT":
+                return self._send_json(svc.save_ai_settings(user, self._read_json()))
+        if path == "/api/v1/ai/settings/test" and method == "POST":
+            return self._send_json(svc.test_ai_connection(user, self._read_json()))
+        m_ais = _match(path, r"^/api/v1/ai/sessions/([^/]+)$")
+        if m_ais:
+            if method == "GET":
+                return self._send_json(svc.get_ai_session(user, m_ais[0]))
+            if method == "DELETE":
+                return self._send_json(svc.delete_ai_session(user, m_ais[0]))
 
         # Global Command Palette Search (⌘K)
         if method == "GET" and path == "/api/v1/search":
