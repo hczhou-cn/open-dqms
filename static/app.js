@@ -3385,7 +3385,7 @@
   function updateTopNavHighlight(viewId) {
     const meta = VIEW_META[viewId] || VIEW_META.view_3d;
     $('navBtn3d').classList.toggle('active', meta.group === '3d');
-    if ($('navBtnAi')) $('navBtnAi').classList.toggle('active', meta.group === 'ai');
+    if ($('btnOpenAiCopilot')) $('btnOpenAiCopilot').style.borderColor = meta.group === 'ai' ? '#00a3ad' : '';
     $('ddAnalysis').querySelector('.nav-dd-trigger').classList.toggle('active', meta.group === 'analysis');
     $('ddManage').querySelector('.nav-dd-trigger').classList.toggle('active', meta.group === 'manage');
     $('lblAnalysis').textContent = meta.group === 'analysis' ? `尺寸分析 · ${meta.label}` : '尺寸分析';
