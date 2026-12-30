@@ -7,7 +7,7 @@
 
   const VIEW_META = {
     view_3d: { group: '3d', label: '三维展示 3D' },
-    view_ai: { group: 'ai', label: 'AI 工作台' },
+    view_ai: { group: 'ai', label: '分析工作台' },
     view_benchmark: { group: 'analysis', label: '多维度对标分析' },
     view_cockpit: { group: 'analysis', label: '尺寸质量驾驶舱' },
     view_carpet: { group: 'analysis', label: '地毯图' },
@@ -262,7 +262,7 @@
         menu.innerHTML = `
           <div class="ctx-menu-head">${esc(vin)} · 偏差 ${valStr} mm</div>
           <button class="ctx-item" id="ctxDelSample" style="color:${isOut ? '#16a34a' : '#dc2626'}">
-            ${isOut ? '↩ 恢复此样本点并重新计算 SPC' : '🗑 删除/剔除此样本点并重新计算 SPC'}
+            ${isOut ? '恢复此样本点并重新计算 SPC' : '剔除此样本点并重新计算 SPC'}
           </button>`;
         positionContextMenu(menu, e.clientX, e.clientY);
         $('ctxDelSample').onclick = async () => {
@@ -678,7 +678,7 @@
     return `
       <div class="ctx-has-sub">
         <button class="ctx-item" type="button">
-          <span>🎨 梯度色差计算${countLabel}</span>
+          <span>梯度色差计算${countLabel}</span>
           <span style="opacity:0.65;font-size:10px">▸</span>
         </button>
         <div class="ctx-submenu ${flipLeft ? 'flip-left' : ''}">
@@ -702,13 +702,13 @@
     menu.innerHTML = `
       <div class="ctx-menu-head">已选 ${cnt} 个测点</div>
       ${buildGradientSubmenuHtml(` (${cnt} 点)`, false)}
-      ${unpinnedInSel > 0 ? `<button class="ctx-item" id="ctxBatchPin">📌 弹出悬浮统计卡片 (${cnt === 1 ? '1 点' : `已选 ${cnt} 点`})</button>` : ''}
-      ${pinnedInSel > 0 ? `<button class="ctx-item" id="ctxBatchUnpin">✕ 关闭已选统计卡片 (${pinnedInSel} 张)</button>` : ''}
-      ${cnt >= 2 ? `<button class="ctx-item" id="ctxSelCompare">📈 多测点同图叠加对比 (${Math.min(cnt, 6)} 点)</button>` : ''}
-      <button class="ctx-item" id="ctxSelExport">⬇ 导出已选测点 CSV (${cnt} 点)</button>
-      <button class="ctx-item" id="ctxSelAiDiag" style="color:#0369a1;font-weight:700">✨ AI 本体联合根因诊断 (${cnt} 点)</button>
+      ${unpinnedInSel > 0 ? `<button class="ctx-item" id="ctxBatchPin">弹出悬浮统计卡片 (${cnt === 1 ? '1 点' : `已选 ${cnt} 点`})</button>` : ''}
+      ${pinnedInSel > 0 ? `<button class="ctx-item" id="ctxBatchUnpin">关闭已选统计卡片 (${pinnedInSel} 张)</button>` : ''}
+      ${cnt >= 2 ? `<button class="ctx-item" id="ctxSelCompare">多测点同图叠加对比 (${Math.min(cnt, 6)} 点)</button>` : ''}
+      <button class="ctx-item" id="ctxSelExport">导出已选测点 CSV (${cnt} 点)</button>
+      <button class="ctx-item" id="ctxSelAiDiag" style="color:#005f6b;font-weight:700">本体与统计联合根因分析 (${cnt} 点)</button>
       <div class="ctx-sep"></div>
-      <button class="ctx-item" id="ctxSelClear" style="color:#dc2626">✕ 清除选中与梯度色差</button>
+      <button class="ctx-item" id="ctxSelClear" style="color:#c81e1e">清除选中与梯度色差</button>
     `;
     positionContextMenu(menu, clientX, clientY);
 
@@ -746,17 +746,17 @@
     menu.innerHTML = `
       <div class="ctx-menu-head">${cnt > 1 ? `已选 ${cnt} 点 · 含 ${esc(pt.point_code)}` : `${esc(pt.point_code)} (${signedValue(pt.latest_dev,3)} mm)`}</div>
       ${buildGradientSubmenuHtml(` (${cnt} 点)`, false)}
-      ${unpinnedInTarget > 0 ? `<button class="ctx-item" id="ctxBatchPin">📌 弹出悬浮统计卡片${cnt > 1 ? ` (${cnt} 点)` : '（亦可双击）'}</button>` : ''}
-      ${pinnedInTarget > 0 ? `<button class="ctx-item" id="ctxBatchUnpin">✕ 关闭悬浮统计卡片${cnt > 1 ? ` (${pinnedInTarget} 张)` : ''}</button>` : ''}
-      ${cnt >= 2 ? `<button class="ctx-item" id="ctxCompareSel">📈 多测点同图叠加对比 (${Math.min(cnt, 6)} 点)</button>` : ''}
-      <button class="ctx-item" id="ctxExportSel">⬇ 导出测点明细 CSV (${cnt} 点)</button>
+      ${unpinnedInTarget > 0 ? `<button class="ctx-item" id="ctxBatchPin">弹出悬浮统计卡片${cnt > 1 ? ` (${cnt} 点)` : '（亦可双击）'}</button>` : ''}
+      ${pinnedInTarget > 0 ? `<button class="ctx-item" id="ctxBatchUnpin">关闭悬浮统计卡片${cnt > 1 ? ` (${pinnedInTarget} 张)` : ''}</button>` : ''}
+      ${cnt >= 2 ? `<button class="ctx-item" id="ctxCompareSel">多测点同图叠加对比 (${Math.min(cnt, 6)} 点)</button>` : ''}
+      <button class="ctx-item" id="ctxExportSel">导出测点明细 CSV (${cnt} 点)</button>
       <div class="ctx-sep"></div>
-      <button class="ctx-item" id="ctxAddFd">${inBuilder ? '➖ 从功能尺寸构建器移除' : '➕ 添加到功能尺寸构建器'}</button>
-      <button class="ctx-item" id="ctxCorr">🔗 同源波动根因分析 (3D 关联连线)</button>
-      <button class="ctx-item" id="ctxAiDiag" style="color:#0369a1;font-weight:700">✨ AI 本体联合根因诊断${cnt > 1 ? ` (${cnt} 点)` : ''}</button>
-      <button class="ctx-item" id="ctxOpenSix">📊 穿透至测点六合图 (6-Pack)</button>
-      <button class="ctx-item" id="ctxFocusPt">🎯 聚焦居中该测点</button>
-      ${(state.boxSelectedIds.size > 0 || state.gradientMethod) ? `<div class="ctx-sep"></div><button class="ctx-item" id="ctxClearGrad" style="color:#dc2626">✕ 清除选中与梯度色差</button>` : ''}
+      <button class="ctx-item" id="ctxAddFd">${inBuilder ? '从功能尺寸构建器移除' : '添加到功能尺寸构建器'}</button>
+      <button class="ctx-item" id="ctxCorr">同源波动关联分析 (3D 连线)</button>
+      <button class="ctx-item" id="ctxAiDiag" style="color:#005f6b;font-weight:700">本体与统计联合根因分析${cnt > 1 ? ` (${cnt} 点)` : ''}</button>
+      <button class="ctx-item" id="ctxOpenSix">穿透至测点六合图 (6-Pack)</button>
+      <button class="ctx-item" id="ctxFocusPt">聚焦居中该测点</button>
+      ${(state.boxSelectedIds.size > 0 || state.gradientMethod) ? `<div class="ctx-sep"></div><button class="ctx-item" id="ctxClearGrad" style="color:#c81e1e">清除选中与梯度色差</button>` : ''}
     `;
     positionContextMenu(menu, clientX, clientY);
 
@@ -3461,7 +3461,7 @@
       </div>
       <div style="display:flex;gap:8px;margin-top:10px">
         <button class="btn btn-primary" id="btnDoPtCsvUpload" style="flex:1">上传并解析入库</button>
-        <button class="btn btn-success" id="btnDoPtSampleImport">⚡ 一键导入标准示例测点</button>
+        <button class="btn btn-success" id="btnDoPtSampleImport">导入标准示例测点</button>
       </div>
       <div style="margin-top:10px"><a href="/api/v1/points/template" style="font-size:12px;color:#0284c7;font-weight:600">⬇ 下载标准测点清单模板 (.csv)</a></div>`;
     $('modalDrawer').classList.add('open');
@@ -4779,7 +4779,7 @@
       method: 'POST',
       body: { object_id: state.activeObjectId, point_ids: pointIds.slice(0, 6), window_n: state.globalWindowN || 0, shift: state.globalShift || 'ALL' }
     });
-    $('wideModalTitle').textContent = `📈 多测点同图叠加趋势与相关性对比 (${res.series.length} 个测点)`;
+    $('wideModalTitle').textContent = `多测点同图叠加趋势与相关性对比 (${res.series.length} 个测点)`;
     $('btnWideModalPrint').style.display = 'none';
     $('wideModalBody').innerHTML = C.renderOverlayTrendHTML(res);
     $('wideModalBackdrop').classList.add('open');
@@ -4823,7 +4823,7 @@
     const lowCpk = pts.filter(p => p.spc.cpk !== null && p.spc.cpk < 1.33).sort((a, b) => a.spc.cpk - b.spc.cpk);
     const ins = state.insightsCache;
 
-    $('wideModalTitle').textContent = `📄 整车尺寸诊断简报 — ${state.sceneData.object.name}`;
+    $('wideModalTitle').textContent = `整车尺寸诊断简报 — ${state.sceneData.object.name}`;
     $('btnWideModalPrint').style.display = 'inline-block';
     $('wideModalBody').innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #073b52;padding-bottom:8px;margin-bottom:12px">
@@ -4846,7 +4846,7 @@
             <div class="kpi-card" style="padding:8px 10px;border-top-color:#0284c7"><div class="kpi-label">左右镜像失衡</div><div class="kpi-num" style="font-size:18px">${ins.summary.symmetry_count}</div></div>
           </div>
           <div style="border:1px solid #e2e8f0;border-radius:6px;padding:8px;background:#fffbeb;font-size:11.5px">
-            <b style="color:#92400e">💡 核心自动洞察结论：</b>
+            <b style="color:#92400e">核心统计异常摘要：</b>
             <ul style="margin:4px 0 0 16px;padding:0;line-height:1.55">
               ${ins.change_points.slice(0, 2).map(x => `<li><b>${esc(x.point_code)}</b>（${esc(x.area)}）：${esc(x.hint)}</li>`).join('') || '<li>当前无显著漂移拐点</li>'}
               ${ins.symmetry_issues.slice(0, 1).map(x => `<li><b>${esc(x.area)}</b>：${esc(x.hint)}</li>`).join('')}

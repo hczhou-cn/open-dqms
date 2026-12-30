@@ -45,11 +45,11 @@
     }
 
     function renderEngineBadge(settings) {
-      if (!settings) return '<span class="ai-engine-pill">内置本体×统计引擎</span>';
+      if (!settings) return '<span class="ai-engine-pill">引擎：内置规则与本体</span>';
       if (settings.provider === 'OPENAI_COMPATIBLE' && settings.model_name) {
-        return `<span class="ai-engine-pill llm">大模型 · ${esc(settings.model_name)}</span>`;
+        return `<span class="ai-engine-pill llm">模型：${esc(settings.model_name)}</span>`;
       }
-      return '<span class="ai-engine-pill">内置本体×统计引擎（零幻觉）</span>';
+      return '<span class="ai-engine-pill">引擎：内置规则与本体</span>';
     }
 
     function renderWorkbenchChrome() {
@@ -74,7 +74,7 @@
         } else {
           taskHost.innerHTML = tasks.map((t, i) => {
             const cls = t.severity === 'PURPLE' ? 'badge-purple' : (t.severity === 'RED' ? 'badge-red' : 'badge-amber');
-            return `<button type="button" class="ai-task-card" data-proactive-idx="${i}">
+            return `<button type="button" class="ai-task-card" data-proactive-idx="${i}" data-sev="${esc(t.severity || '')}">
               <div class="ai-task-top"><span class="badge ${cls}" style="font-size:10px">${esc(t.badge)}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.title)}</span></div>
               <div class="ai-task-sub">${esc(t.subtitle)}</div>
             </button>`;
@@ -131,7 +131,7 @@
         const tpls = ov.templates || [];
         tplHost.innerHTML = tpls.map((t, i) => `
           <button type="button" class="ai-tpl-btn" data-tpl-idx="${i}">
-            <div class="ai-tpl-head"><span>${esc(t.icon)} ${esc(t.title)}</span><span class="ai-tpl-tag">${esc(t.tag)}</span></div>
+            <div class="ai-tpl-head"><span>${esc(t.title)}</span><span class="ai-tpl-tag">${esc(t.tag)}</span></div>
             <div class="ai-tpl-desc">${esc(t.prompt)}</div>
           </button>`).join('');
         tplHost.querySelectorAll('[data-tpl-idx]').forEach(btn => {
@@ -145,12 +145,12 @@
       const infoHost = $('aiRightEngineInfo');
       if (infoHost) {
         const cfg = ov.settings || {};
-        const modeTxt = cfg.provider === 'OPENAI_COMPATIBLE' ? `外部/私有大模型 (${cfg.model_name})` : '内置规则 × 质量本体引擎（免 Key 离线可用）';
+        const modeTxt = cfg.provider === 'OPENAI_COMPATIBLE' ? `外部/私有模型 (${cfg.model_name})` : '内置规则与质量本体引擎（本地离线）';
         infoHost.innerHTML = `
-          <div style="font-size:11.5px;color:#334155;line-height:1.65">
-            <div><b>当前模式：</b>${esc(modeTxt)}</div>
-            <div><b>数据权限：</b>已授权 <b>${(ov.objects || []).length}</b> 个测量对象（严格遵循 RBAC 隔离）</div>
-            <div><b>工程防线：</b>数值 100% 由后端统计引擎实时计算，写库与审批需人工确认。</div>
+          <div style="font-size:11.5px;color:#3e505e;line-height:1.65">
+            <div><b>运行模式：</b>${esc(modeTxt)}</div>
+            <div><b>数据范围：</b>当前授权 <b>${(ov.objects || []).length}</b> 个测量对象（遵循 RBAC 隔离）</div>
+            <div><b>数据校验：</b>统计指标由后端引擎按实测记录计算，变更与审批需人工确认。</div>
           </div>`;
       }
     }
@@ -165,27 +165,27 @@
       }
       if (card.type === 'diagnosis') {
         const fxHtml = (card.fixtures || []).length
-          ? card.fixtures.map(f => `<span class="badge badge-blue" style="font-size:10.5px">🔧 ${esc(f.code)} ${esc(f.label)}</span>`).join(' ')
-          : '<span style="font-size:11px;color:#64748b">未显式绑定夹具/RPS（可在质量本体中心补充）</span>';
+          ? card.fixtures.map(f => `<span class="badge badge-blue" style="font-size:10.5px">${esc(f.code)} · ${esc(f.label)}</span>`).join(' ')
+          : '<span style="font-size:11px;color:#5d7080">未绑定夹具/RPS（可在质量本体与数据字典中维护）</span>';
         const sigHtml = (card.signals || []).map(s => `<li style="margin-bottom:3px">${formatProse(s)}</li>`).join('');
         const rcHtml = (card.root_causes || []).map(rc => `
           <div class="ai-diag-rc">
             <div class="ai-diag-rc-top">
-              <b>${esc(rc.label)} <span class="mono" style="font-size:10.5px;color:#64748b">(${esc(rc.code)})</span></b>
-              <span class="mono" style="color:#0369a1;font-weight:800">${rc.confidence}%</span>
+              <b>${esc(rc.label)} <span class="mono" style="font-size:10.5px;color:#5d7080">(${esc(rc.code)})</span></b>
+              <span class="mono" style="color:#005f6b;font-weight:800">${rc.confidence}%</span>
             </div>
             <div class="ai-conf-track"><div class="ai-conf-fill" style="width:${Math.max(6, Math.min(100, rc.confidence))}%"></div></div>
-            ${(rc.actions || []).length ? `<div style="font-size:11px;color:#475569">建议对策：${esc(rc.actions.join('；'))}</div>` : ''}
+            ${(rc.actions || []).length ? `<div style="font-size:11px;color:#415261">建议措施：${esc(rc.actions.join('；'))}</div>` : ''}
           </div>`).join('');
         return `<div class="ai-rich-card">
           <div class="ai-rich-head">
-            <span>🔬 ${esc(card.title)}</span>
+            <span>${esc(card.title)}</span>
             <span class="badge badge-purple" style="font-size:10px">${esc(card.failure_mode || '异常诊断')}</span>
           </div>
           <div class="ai-rich-body">
-            <div style="margin-bottom:7px;display:flex;flex-wrap:wrap;gap:5px;align-items:center"><b style="font-size:11.5px;color:#073b52">关联夹具/RPS：</b>${fxHtml}</div>
-            <div style="font-size:11.5px;color:#334155;margin-bottom:8px"><b style="color:#073b52">统计实测证据：</b><ul style="margin:4px 0 0 18px;padding:0">${sigHtml}</ul></div>
-            <div style="font-size:11.5px;font-weight:700;color:#073b52;margin-bottom:5px">质量本体根因置信度排序：</div>
+            <div style="margin-bottom:7px;display:flex;flex-wrap:wrap;gap:5px;align-items:center"><b style="font-size:11.5px;color:#102532">关联夹具 / RPS：</b>${fxHtml}</div>
+            <div style="font-size:11.5px;color:#3e505e;margin-bottom:8px"><b style="color:#102532">统计实测依据：</b><ul style="margin:4px 0 0 18px;padding:0">${sigHtml}</ul></div>
+            <div style="font-size:11.5px;font-weight:700;color:#102532;margin-bottom:5px">质量本体候选根因（按历史闭环权重排序）：</div>
             ${rcHtml}
           </div></div>`;
       }
@@ -197,10 +197,10 @@
             <td>${esc(r.area || '—')}</td>
             <td class="mono">${esc(r.metric_a)}</td>
             <td class="mono">${esc(r.metric_b)}</td>
-            <td class="mono" style="font-weight:700;color:${r.is_oot ? '#dc2626' : '#16a34a'}">${esc(r.highlight)}</td>
+            <td class="mono" style="font-weight:700;color:${r.is_oot ? '#c81e1e' : '#15803d'}">${esc(r.highlight)}</td>
           </tr>`).join('');
         return `<div class="ai-rich-card">
-          <div class="ai-rich-head"><span>📋 ${esc(card.title)}</span><span style="font-size:10.5px;color:#64748b">点击测点直达六合图</span></div>
+          <div class="ai-rich-head"><span>${esc(card.title)}</span><span style="font-size:10.5px;color:#5d7080">点击编码跳转六合图</span></div>
           <div class="ai-rich-body" style="padding:0;overflow-x:auto">
             <table class="ai-mini-table">
               <thead><tr>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead>
@@ -211,10 +211,10 @@
       if (card.type === 'report_doc') {
         return `<div class="ai-rich-card">
           <div class="ai-rich-head">
-            <span>📄 ${esc(card.title)}</span>
+            <span>${esc(card.title)}</span>
             <div style="display:flex;gap:5px">
-              <button type="button" class="btn btn-sm" data-copy-doc="${msgIdx}:${cardIdx}">📋 复制</button>
-              <button type="button" class="btn btn-sm btn-primary" data-dl-doc="${msgIdx}:${cardIdx}">⬇ 导出 .md</button>
+              <button type="button" class="btn btn-sm" data-copy-doc="${msgIdx}:${cardIdx}">复制文本</button>
+              <button type="button" class="btn btn-sm btn-primary" data-dl-doc="${msgIdx}:${cardIdx}">导出 .md</button>
             </div>
           </div>
           <div class="ai-rich-body"><pre class="ai-report-pre">${esc(card.markdown || '')}</pre></div></div>`;
@@ -226,15 +226,15 @@
         const prTxt = pv.pass_rate !== null && pv.pass_rate !== undefined ? `${Number(pv.pass_rate).toFixed(1)}%` : 'N/A';
         return `<div class="ai-rich-card" data-nl2fd-box="${key}">
           <div class="ai-rich-head">
-            <span>📐 ${esc(card.title)}</span>
-            <span class="badge badge-green" style="font-size:10px">AST 安全校验通过 · 历史 ${pv.valid_samples || 0} 台</span>
+            <span>${esc(card.title)}</span>
+            <span class="badge badge-green" style="font-size:10px">AST 校验通过 · 历史 ${pv.valid_samples || 0} 台</span>
           </div>
           <div class="ai-rich-body">
-            <div style="background:#fff;border:1px solid #e2e8f0;border-radius:6px;padding:7px 9px;margin-bottom:8px;font-size:12px">
-              <div><b>公式表达式：</b><code class="mono" style="color:#0369a1;font-weight:700">${esc(card.formula_expr)}</code></div>
-              <div style="margin-top:4px;display:flex;gap:12px;flex-wrap:wrap;color:#475569">
-                <span>历史 Cpk：<b class="mono" style="color:#073b52">${cpkTxt}</b></span>
-                <span>历史合格率：<b class="mono" style="color:#073b52">${prTxt}</b></span>
+            <div style="background:#f3f6f9;border:1px solid #c9d4df;border-radius:2px;padding:7px 9px;margin-bottom:8px;font-size:12px">
+              <div><b>公式表达式：</b><code class="mono" style="color:#005f6b;font-weight:700">${esc(card.formula_expr)}</code></div>
+              <div style="margin-top:4px;display:flex;gap:12px;flex-wrap:wrap;color:#415261">
+                <span>历史 Cpk：<b class="mono" style="color:#102532">${cpkTxt}</b></span>
+                <span>历史合格率：<b class="mono" style="color:#102532">${prTxt}</b></span>
                 <span>6σ：<b class="mono">${pv.six_sigma != null ? Number(pv.six_sigma).toFixed(3) : 'N/A'}</b></span>
               </div>
             </div>
@@ -244,8 +244,8 @@
               <div><label>对称公差 ±mm</label><input type="number" step="0.05" min="0.05" data-fd-field="tol" value="${esc(card.upp_tol)}"/></div>
             </div>
             ${card.can_create
-              ? `<button type="button" class="btn btn-sm btn-primary" data-confirm-nl2fd="${msgIdx}:${cardIdx}">✓ 确认创建功能尺寸并联动 3D</button>`
-              : `<span style="font-size:11px;color:#64748b">当前角色仅有查看权限，无法创建功能尺寸。</span>`}
+              ? `<button type="button" class="btn btn-sm btn-primary" data-confirm-nl2fd="${msgIdx}:${cardIdx}">确认创建功能尺寸</button>`
+              : `<span style="font-size:11px;color:#5d7080">当前角色仅有查看权限，无法创建功能尺寸。</span>`}
           </div></div>`;
       }
       return '';
@@ -256,10 +256,10 @@
         return `<div class="ai-msg user"><div class="ai-bubble">${esc(msg.content).replace(/\n/g, '<br>')}</div></div>`;
       }
       const modePill = msg.engine_mode === 'LLM_GROUNDED'
-        ? '<span class="ai-engine-pill llm">✨ 大模型 · 实测证据增强</span>'
+        ? '<span class="ai-engine-pill llm">外部模型（基于实测数据）</span>'
         : (msg.engine_mode === 'BUILTIN_FALLBACK'
-          ? '<span class="ai-engine-pill fb">⚡ 已自动回退内置本体引擎</span>'
-          : '<span class="ai-engine-pill">🔬 内置统计 × 质量本体引擎</span>');
+          ? '<span class="ai-engine-pill fb">回退：内置规则与本体引擎</span>'
+          : '<span class="ai-engine-pill">内置规则与本体引擎</span>');
       const cardsHtml = (msg.cards || []).map((c, ci) => renderCardHtml(c, msgIdx, ci)).join('');
       const actsHtml = (msg.actions || []).length
         ? `<div class="ai-actions-row">${msg.actions.map((a, ai) =>
@@ -270,7 +270,7 @@
       const totalMs = traces.reduce((s, t) => s + (t.ms || 0), 0);
       const traceHtml = traces.length
         ? `<details class="ai-trace-details">
-            <summary>🔍 证据溯源：已调用 ${traces.length} 个真实后端工具 · 共耗时 ${totalMs} ms</summary>
+            <summary>数据溯源：已调用 ${traces.length} 项后端查询 · 耗时 ${totalMs} ms</summary>
             <ul class="ai-trace-list">${traces.map(t =>
               `<li><span class="badge ${t.status === 'ok' ? 'badge-green' : 'badge-amber'}" style="font-size:9.5px">${esc(t.status)}</span> <b>${esc(t.tool)}</b> (${t.ms}ms) — ${esc(t.summary)}</li>`
             ).join('')}</ul>
@@ -290,12 +290,12 @@
     function renderWelcomeHtml() {
       const tpls = (st.overview?.templates || []).slice(0, 4);
       return `<div class="ai-welcome">
-        <h3>✨ DQMS 制造业尺寸质量 AI 工作台</h3>
-        <p>深度融合 <b>3D 轻量化数模</b>、<b>AIAG-VDA 实时统计</b> 与 <b>质量本体知识图谱</b>。所有偏差与 Cpk 均由后端确定性引擎实测计算（零幻觉），支持一键联动 3D 视口、本体根因推理、自然语言建功能尺寸与 8D 报告起草。</p>
+        <h3>尺寸质量工程分析工作台</h3>
+        <p>直接调用后端 <b>AIAG-VDA 统计引擎</b>、<b>3D 测点模型</b> 与 <b>质量本体知识库</b>，辅助执行测点筛选、根因定位、功能尺寸公式构建以及早会/8D 报告整理。所有指标均由系统按实测记录实时计算。</p>
         <div class="ai-welcome-grid">
           ${tpls.map((t, i) => `<button type="button" class="ai-welcome-chip" data-w-tpl="${i}">
-            <b>${esc(t.icon)} ${esc(t.title)}</b>
-            <span>${esc(t.prompt.slice(0, 34))}…</span>
+            <b>${esc(t.title)}</b>
+            <span>${esc(t.prompt.slice(0, 36))}…</span>
           </button>`).join('')}
         </div>
       </div>`;
@@ -397,7 +397,7 @@
 
     function renderFeeds() {
       const html = (st.messages.length ? st.messages.map((m, i) => renderMessageHtml(m, i)).join('') : renderWelcomeHtml())
-        + (st.busy ? '<div class="ai-typing">⏳ 正在调用后端统计引擎与质量本体图谱分析实测数据…</div>' : '');
+        + (st.busy ? '<div class="ai-typing">正在执行后端统计与质量本体检索...</div>' : '');
       for (const id of ['aiChatFeed', 'aiCopilotFeed']) {
         const host = $(id);
         if (!host) continue;

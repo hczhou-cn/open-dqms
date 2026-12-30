@@ -9,7 +9,8 @@
   <link rel="stylesheet" href="/cockpit.css" />
   <link rel="stylesheet" href="/benchmark.css" />
   <link rel="stylesheet" href="/rules.css" />
-  <link rel="stylesheet" href="/ai-workbench.css?v=1" />
+  <link rel="stylesheet" href="/ai-workbench.css?v=2" />
+  <link rel="stylesheet" href="/industrial-theme.css?v=1" />
   <style>
     .iface-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; margin-bottom: 14px; }
     .iface-card { border: 1.5px solid #dbe3ec; border-radius: 7px; padding: 10px 12px; background: #fff; cursor: pointer; transition: all 0.15s; }
@@ -47,6 +48,7 @@
     <div class="brand">
       <span class="brand-badge">DQMS</span>
       <span>尺寸质量管理系统</span>
+      <span class="brand-subtag">METROLOGY</span>
       <span class="live-dot" title="服务在线"></span>
     </div>
 
@@ -57,9 +59,10 @@
         <span>三维展示 3D</span>
       </button>
 
-      <!-- 1b. AI 尺寸质量工作台主入口 -->
-      <button class="nav-btn ai-nav-btn" id="navBtnAi" data-view="view_ai" title="制造业尺寸质量 AI 工作台（本体根因诊断 / 3D 联动 / NL2Formula / 早会与 8D 草稿）">
-        <span>✨ AI 工作台</span>
+      <!-- 1b. 尺寸分析工作台主入口 -->
+      <button class="nav-btn ai-nav-btn" id="navBtnAi" data-view="view_ai" title="工程诊断与统计辅助分析工作台">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="1"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="18" x2="12" y2="21"/><polyline points="7 12 10 9 13 12 17 8"/></svg>
+        <span>分析工作台</span>
       </button>
 
       <!-- 2. 尺寸分析工具下拉分组 -->
@@ -111,8 +114,9 @@
     </nav>
 
     <div class="top-right">
-      <button id="btnOpenAiCopilot" class="cmd-trigger" style="background:rgba(14,165,233,0.22);border-color:rgba(56,189,248,0.5)" title="在任意页面右侧唤出 AI 尺寸副驾驶 (⌘J)">
-        <span>✨ AI 助手</span>
+      <button id="btnOpenAiCopilot" class="cmd-trigger" title="在当前页面右侧打开辅助分析抽屉 (⌘J)">
+        <svg class="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        <span>辅助分析</span>
         <span class="cmd-kbd">⌘J</span>
       </button>
       <button id="btnOpenCmdPalette" class="cmd-trigger" title="全局快捷检索 VIN / 测点 / 功能尺寸 / 预警">
@@ -450,7 +454,7 @@
           <div id="sixPeriodNote" class="period-note" hidden>已进入工作台六合图，以下统计使用工作台样本与当前公差。返回批量 SPC 可继续查看所选两期和版本对照。</div>
           <div id="sixBeforeAfterCard" class="card" style="display:none;background:#f8fafc;margin-bottom:12px">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px">
-              <b style="font-size:12.5px;color:#073b52">⚖️ 调模/整改前后分布叠加对比 (Before vs After)</b>
+              <b style="font-size:12.5px;color:#102532">调模 / 整改前后分布叠加对比 (Before vs After)</b>
               <label style="font-size:11.5px;display:flex;align-items:center;gap:6px">
                 <span>切分位置（前 N 台 vs 后段）：</span>
                 <input type="range" id="sixSplitSlider" min="3" max="25" value="15" />
@@ -712,7 +716,7 @@
                 <button class="onto-tab" data-otab="links">语义关系 <span class="mono" id="ontoLinkCountBadge">0</span></button>
                 <button class="onto-tab" data-otab="graph">本体关系图谱</button>
               </div>
-              <button class="btn btn-sm btn-success" id="btnBootstrapQualityKb" title="一键导入汽车行业标准车身区域、尺寸失效模式、标准根因、对策模板及因果关系">⚡ 导入行业质量知识模板</button>
+              <button class="btn btn-sm btn-success" id="btnBootstrapQualityKb" title="导入汽车行业标准车身区域、尺寸失效模式、标准根因、对策模板及因果关系">导入行业标准模板</button>
               <button class="btn btn-sm" id="btnGoMasterFromDict">测量对象主数据 →</button>
               <button class="btn btn-sm btn-primary" id="btnNewDictItem">+ 新增实体词条</button>
               <button class="btn btn-sm btn-primary" id="btnNewOntoLink" style="display:none">+ 新增语义关系</button>
@@ -1009,28 +1013,28 @@
 
           <div class="card" id="aiModelSettingsCard">
             <div class="card-title">
-              <span>✨ AI 工作台模型引擎配置 <span class="card-subtitle">支持离线内置引擎 / 云端 API / 内网 Ollama</span></span>
+              <span>分析工作台推理引擎配置 <span class="card-subtitle">支持本地内置引擎 / 外部接口 / 工厂内网 Ollama</span></span>
             </div>
             <fieldset id="aiSettingsFieldset" style="border:0;padding:0;margin:0">
               <div class="form-group">
-                <label>推理引擎模式</label>
+                <label>引擎运行模式</label>
                 <select id="setAiProvider">
-                  <option value="BUILTIN">内置「统计引擎 × 质量本体」推理（免 API Key · 零幻觉 · 完全离线）</option>
-                  <option value="OPENAI_COMPATIBLE">外部 / 工厂内网私有大模型（OpenAI 兼容接口 · 实测证据增强）</option>
+                  <option value="BUILTIN">内置规则与质量本体引擎（本地离线，无需接口密钥）</option>
+                  <option value="OPENAI_COMPATIBLE">外部 / 内网私有模型接口（OpenAI 兼容协议）</option>
                 </select>
               </div>
               <div id="aiExternalFields" style="display:none">
                 <div class="form-group">
-                  <label>API Base URL（支持 DeepSeek / 通义千问 / Gemini / 本机 Ollama & vLLM）</label>
-                  <input id="setAiBaseUrl" type="url" placeholder="如 https://api.deepseek.com/v1 或 http://127.0.0.1:11434/v1" />
+                  <label>接口地址 Base URL（支持内网 Ollama / vLLM 或云端兼容接口）</label>
+                  <input id="setAiBaseUrl" type="url" placeholder="如 http://127.0.0.1:11434/v1 或 https://api.example.com/v1" />
                 </div>
                 <div class="form-group">
                   <label>模型名称（Model Name）</label>
-                  <input id="setAiModelName" type="text" placeholder="如 deepseek-chat / qwen-plus / qwen2.5:14b" />
+                  <input id="setAiModelName" type="text" placeholder="如 qwen2.5:14b / deepseek-chat" />
                 </div>
                 <div class="form-group">
-                  <label>API Key（本机 Ollama 可留空；保存后脱敏不回显）</label>
-                  <input id="setAiApiKey" type="password" autocomplete="off" placeholder="如 sk-..." />
+                  <label>接口密钥（内网 Ollama 可留空；保存后脱敏不回显）</label>
+                  <input id="setAiApiKey" type="password" autocomplete="off" placeholder="输入 API Key" />
                 </div>
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
                   <div class="form-group">
@@ -1043,10 +1047,10 @@
                   </div>
                 </div>
               </div>
-              <div id="aiSettingsHint" style="font-size:11.5px;color:#64748b;margin:4px 0 10px;line-height:1.5"></div>
+              <div id="aiSettingsHint" style="font-size:11.5px;color:#5d7080;margin:4px 0 10px;line-height:1.5"></div>
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-                <button type="button" class="btn" id="btnTestAiConn">🔌 测试模型连通性</button>
-                <button type="button" class="btn btn-primary" id="btnSaveAiSettings">保存 AI 模型配置</button>
+                <button type="button" class="btn" id="btnTestAiConn">测试连接</button>
+                <button type="button" class="btn btn-primary" id="btnSaveAiSettings">保存引擎配置</button>
               </div>
               <div id="aiTestResult" style="font-size:11.5px;margin-top:8px"></div>
             </fieldset>
@@ -1055,75 +1059,75 @@
       </div>
     </section>
 
-    <!-- ==================== VIEW: ✨ DQMS 尺寸质量 AI 工作台 ==================== -->
+    <!-- ==================== VIEW: 尺寸质量分析工作台 ==================== -->
     <section id="view_ai" class="view-pane">
       <div class="ai-wb-grid">
-        <!-- 左栏：主动待诊洞察 + 历史会话 -->
+        <!-- 左栏：待排查异常与历史会话 -->
         <aside class="ai-col">
           <div class="ai-col-head">
-            <span>📡 AI 主动洞察与会话</span>
-            <button type="button" class="btn btn-sm btn-primary" id="btnAiNewSession">+ 新对话</button>
+            <span>待排查异常与会话</span>
+            <button type="button" class="btn btn-sm btn-primary" id="btnAiNewSession">+ 新建会话</button>
           </div>
           <div class="ai-col-scroll">
-            <div class="ai-sec-title"><span>高优待诊任务（一键会诊）</span></div>
+            <div class="ai-sec-title"><span>待处理异常清单</span></div>
             <div id="aiProactiveList"></div>
-            <div class="ai-sec-title" style="margin-top:14px"><span>我的历史会话</span></div>
+            <div class="ai-sec-title" style="margin-top:14px"><span>历史分析会话</span></div>
             <div id="aiSessionList"></div>
           </div>
         </aside>
 
-        <!-- 中栏：工程对话与结构化分析画布 -->
+        <!-- 中栏：工程查询与分析画布 -->
         <section class="ai-col">
           <div class="ai-col-head">
             <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1">
-              <span>✨ 尺寸质量 AI 工作台</span>
+              <span>尺寸质量分析工作台</span>
               <select id="aiObjSelect" class="select" style="max-width:260px;font-size:11.5px;padding:3px 7px"></select>
             </div>
             <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
               <span id="aiEngineStatusBadge"></span>
-              <button type="button" class="btn btn-sm" id="btnAiGoSettings">⚙ 模型设置</button>
+              <button type="button" class="btn btn-sm" id="btnAiGoSettings">引擎配置</button>
             </div>
           </div>
           <div class="ai-chat-feed" id="aiChatFeed"></div>
           <div class="ai-composer">
             <div class="ai-composer-row">
-              <textarea id="aiWorkbenchInput" rows="2" placeholder="输入尺寸质量工程指令，如：找出当前白车身 Cpk < 1.0 的测点并在 3D 高亮 / 帮我建一个 B柱对称度功能尺寸 ±0.8 / 生成今日早会简报...（Enter 发送）"></textarea>
-              <button type="button" class="btn btn-primary" id="btnAiWorkbenchSend" style="height:40px;padding:0 16px">发送 ↵</button>
+              <textarea id="aiWorkbenchInput" rows="2" placeholder="输入查询或分析指令，例如：筛选当前白车身 Cpk < 1.0 的测点并在 3D 高亮 / 创建 B柱对称度功能尺寸 ±0.8 / 汇总今日早会尺寸简报（Enter 发送）"></textarea>
+              <button type="button" class="btn btn-primary" id="btnAiWorkbenchSend" style="height:40px;padding:0 16px">执行</button>
             </div>
           </div>
         </section>
 
-        <!-- 右栏：快捷工程指令库与引擎边界 -->
+        <!-- 右栏：常用分析模板与引擎状态 -->
         <aside class="ai-col ai-wb-right">
-          <div class="ai-col-head"><span>⚡ 快捷工程指令库</span></div>
+          <div class="ai-col-head"><span>常用分析指令</span></div>
           <div class="ai-col-scroll">
             <div id="aiTemplateList"></div>
-            <div class="ai-sec-title" style="margin-top:12px"><span>引擎与数据安全状态</span></div>
-            <div id="aiRightEngineInfo" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:9px 10px"></div>
+            <div class="ai-sec-title" style="margin-top:12px"><span>运行引擎与权限边界</span></div>
+            <div id="aiRightEngineInfo" style="background:#f3f6f9;border:1px solid #c9d4df;border-radius:2px;padding:9px 10px"></div>
           </div>
         </aside>
       </div>
     </section>
   </main>
 
-  <!-- 全局右侧滑出 AI 副驾驶抽屉（快捷键 ⌘J，可在 3D/驾驶舱/预警页边看边问） -->
-  <aside class="ai-copilot-drawer" id="aiCopilotDrawer" aria-label="DQMS AI 副驾驶">
+  <!-- 全局右侧滑出辅助分析抽屉（快捷键 ⌘J） -->
+  <aside class="ai-copilot-drawer" id="aiCopilotDrawer" aria-label="尺寸质量辅助分析">
     <div class="ai-copilot-head">
-      <div style="display:flex;align-items:center;gap:7px">
-        <b style="font-size:13.5px">✨ DQMS AI 尺寸副驾驶</b>
-        <span style="font-size:10.5px;opacity:0.85">⌘J</span>
+      <div style="display:flex;align-items:center;gap:8px">
+        <b style="font-size:13px;letter-spacing:0.3px">尺寸质量辅助分析</b>
+        <span class="cmd-kbd">⌘J</span>
       </div>
       <div style="display:flex;gap:6px">
-        <button type="button" class="btn btn-sm" id="btnCopilotNew" style="background:rgba(255,255,255,0.16);color:#fff;border-color:rgba(255,255,255,0.3)">+ 新对话</button>
-        <button type="button" class="btn btn-sm" id="btnCloseAiCopilot" style="background:rgba(255,255,255,0.16);color:#fff;border-color:rgba(255,255,255,0.3)">✕</button>
+        <button type="button" class="btn btn-sm" id="btnCopilotNew" style="background:#1b2e3a;color:#e2e8f0;border-color:#345063">新建</button>
+        <button type="button" class="btn btn-sm" id="btnCloseAiCopilot" style="background:#1b2e3a;color:#e2e8f0;border-color:#345063">关闭</button>
       </div>
     </div>
     <div class="ai-copilot-ctx" id="aiCopilotCtxBar"></div>
     <div class="ai-chat-feed" id="aiCopilotFeed"></div>
     <div class="ai-composer">
       <div class="ai-composer-row">
-        <textarea id="aiCopilotInput" rows="2" placeholder="结合当前页面上下文提问（Enter 发送）..."></textarea>
-        <button type="button" class="btn btn-primary" id="btnAiCopilotSend" style="height:40px;padding:0 14px">发送</button>
+        <textarea id="aiCopilotInput" rows="2" placeholder="结合当前测量对象与选中测点输入指令（Enter 发送）..."></textarea>
+        <button type="button" class="btn btn-primary" id="btnAiCopilotSend" style="height:40px;padding:0 14px">执行</button>
       </div>
     </div>
   </aside>
@@ -1264,8 +1268,8 @@
       <div class="wide-modal-head">
         <span id="wideModalTitle">分析视图</span>
         <div style="display:flex;gap:6px" class="no-print">
-          <button class="btn btn-sm" id="btnWideModalPrint" style="display:none">🖨 打印 / 另存 PDF</button>
-          <button class="btn btn-sm" id="btnCloseWideModal">✕ 关闭</button>
+          <button class="btn btn-sm" id="btnWideModalPrint" style="display:none">打印 / 导出 PDF</button>
+          <button class="btn btn-sm" id="btnCloseWideModal">关闭</button>
         </div>
       </div>
       <div class="wide-modal-body" id="wideModalBody"></div>
@@ -1307,7 +1311,7 @@
   <script src="/cockpit.js"></script>
   <script src="/benchmark.js"></script>
   <script src="/rules.js"></script>
-  <script src="/ai-workbench.js?v=1"></script>
-  <script src="/app.js?v=15"></script>
+  <script src="/ai-workbench.js?v=2"></script>
+  <script src="/app.js?v=16"></script>
 </body>
 </html>

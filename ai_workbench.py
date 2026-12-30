@@ -32,45 +32,45 @@ from spc_engine import compute_spc, is_oot
 PROMPT_TEMPLATES: List[Dict[str, str]] = [
     {
         "id": "briefing",
-        "title": "今日尺寸早会简报",
-        "icon": "📋",
-        "tag": "管理汇总",
-        "prompt": "生成今日全厂尺寸质量早会简报，汇总红黑榜、紫警/红警清单、品牌与供应商对标以及优先行动项",
+        "title": "每日尺寸质量简报",
+        "icon": "",
+        "tag": "质量汇总",
+        "prompt": "汇总今日全厂尺寸质量简报，列出红黑榜、紫警与红警清单、品牌及供应商对标结果",
     },
     {
         "id": "root_cause",
-        "title": "本体 × 统计联合根因诊断",
-        "icon": "🔬",
-        "tag": "根因推理",
-        "prompt": "结合当前测量对象的统计洞察、夹具/RPS绑定与质量本体知识图谱，对高风险异常测点进行联合根因诊断",
+        "title": "本体与统计联合根因分析",
+        "icon": "",
+        "tag": "根因排查",
+        "prompt": "结合当前测量对象的统计特征、夹具/RPS 绑定与质量本体库，对高风险异常测点进行根因分析",
     },
     {
         "id": "highlight_3d",
-        "title": "3D 高亮低 Cpk 与超差测点",
-        "icon": "🎯",
+        "title": "3D 筛选高亮低 Cpk 测点",
+        "icon": "",
         "tag": "3D 联动",
-        "prompt": "找出当前测量对象中超差或 Cpk < 1.0 的高风险测点，给出明细并在 3D 视图高亮、准备弹出前 4 张卡片",
+        "prompt": "筛选当前测量对象中超差或 Cpk < 1.0 的测点，列出明细并在 3D 视图高亮、弹出前 4 张卡片",
     },
     {
         "id": "nl2formula",
-        "title": "自然语言建功能尺寸",
-        "icon": "📐",
-        "tag": "NL2Formula",
-        "prompt": "帮我创建一个 B柱或前部左右对称度功能尺寸，公差 ±0.8，先试算历史 Cpk 和合格率",
+        "title": "生成功能尺寸公式草案",
+        "icon": "",
+        "tag": "公式构建",
+        "prompt": "创建一个 B柱或前部左右对称度功能尺寸，公差 ±0.8，先试算历史 Cpk 和合格率",
     },
     {
         "id": "report_8d",
-        "title": "一键起草 8D 诊断报告",
-        "icon": "📝",
-        "tag": "闭环文档",
-        "prompt": "针对当前最严重的未闭环超差报警，起草一份标准 D1-D5 尺寸质量 8D 诊断报告草稿",
+        "title": "起草 8D 诊断报告",
+        "icon": "",
+        "tag": "闭环报告",
+        "prompt": "针对当前最严重的未闭环超差报警，起草一份 D1-D5 尺寸质量 8D 报告草稿",
     },
     {
         "id": "shift_diff",
-        "title": "A/B 班次漂移差异分析",
-        "icon": "⚖️",
-        "tag": "过程洞察",
-        "prompt": "对比当前测量对象 A班 与 B班 的均值漂移差异，列出差异最显著的测点并给出排查建议",
+        "title": "A/B 班次漂移对比分析",
+        "icon": "",
+        "tag": "过程对比",
+        "prompt": "对比当前测量对象 A班 与 B班 的均值漂移差异，列出差异最大的测点及排查方向",
     },
 ]
 
@@ -661,11 +661,11 @@ class AIWorkbenchService:
         ]
         if worst_obj:
             md_lines.append(
-                f"- 🔴 **重点关注（黑榜）**：`{worst_obj['name']}`（{worst_obj.get('brand', '')} / {worst_obj['project_code']}）— 合格率 **{worst_obj['avg_pass_rate']}%**，CII `{worst_obj['cii']} mm`，未闭环报警 `{worst_obj['pending_count']}` 张"
+                f"- **[重点关注]** `{worst_obj['name']}`（{worst_obj.get('brand', '')} / {worst_obj['project_code']}）— 合格率 **{worst_obj['avg_pass_rate']}%**，CII `{worst_obj['cii']} mm`，未闭环报警 `{worst_obj['pending_count']}` 张"
             )
         if best_obj and best_obj["id"] != (worst_obj["id"] if worst_obj else ""):
             md_lines.append(
-                f"- 🟢 **标杆表现（红榜）**：`{best_obj['name']}`（{best_obj.get('brand', '')} / {best_obj['project_code']}）— 合格率 **{best_obj['avg_pass_rate']}%**，Cpk 达标率 `{best_obj['cpk_ok_rate']}%`"
+                f"- **[标杆对象]** `{best_obj['name']}`（{best_obj.get('brand', '')} / {best_obj['project_code']}）— 合格率 **{best_obj['avg_pass_rate']}%**，Cpk 达标率 `{best_obj['cpk_ok_rate']}%`"
             )
 
         if purple_alerts:
@@ -736,16 +736,16 @@ class AIWorkbenchService:
             },
         ]
         actions = [
-            {"type": "open_view", "view": "view_cockpit", "label": "📊 打开尺寸质量驾驶舱"},
-            {"type": "open_view", "view": "view_alerts", "label": f"🚨 查看未闭环预警 ({dash['summary']['open']})"},
-            {"type": "open_view", "view": "view_benchmark", "label": "⚖️ 查看多维度对标"},
+            {"type": "open_view", "view": "view_cockpit", "label": "打开尺寸质量驾驶舱"},
+            {"type": "open_view", "view": "view_alerts", "label": f"查看未闭环预警 ({dash['summary']['open']})"},
+            {"type": "open_view", "view": "view_benchmark", "label": "查看多维度对标"},
         ]
         if purple_alerts:
             a0 = purple_alerts[0]
             actions.append({
                 "type": "ask_ai",
-                "label": f"🔬 会诊首要紫警 {a0['feature']}",
-                "prompt": f"针对报警 {a0['id']} 做本体联合根因诊断",
+                "label": f"分析首要紫警 {a0['feature']}",
+                "prompt": f"针对报警 {a0['id']} 进行本体与统计联合根因分析",
                 "alert_id": a0["id"],
                 "object_id": a0["object_id"],
             })
@@ -981,13 +981,13 @@ class AIWorkbenchService:
                 "type": "highlight_3d",
                 "object_id": object_id,
                 "point_ids": focus_pids[:12],
-                "label": f"🎯 在 3D 中高亮异常测点 ({len(focus_pids)})",
+                "label": f"3D 高亮异常测点 ({len(focus_pids)})",
             },
             {
                 "type": "pin_cards",
                 "object_id": object_id,
                 "point_ids": focus_pids[:4],
-                "label": f"📌 弹出前 {min(4, len(focus_pids))} 张统计卡片",
+                "label": f"弹出前 {min(4, len(focus_pids))} 张统计卡片",
             },
         ]
         if primary_pt:
@@ -995,35 +995,35 @@ class AIWorkbenchService:
                 "type": "show_corr",
                 "object_id": object_id,
                 "point_id": primary_pt["point_id"],
-                "label": f"🔗 3D 同源波动连线 ({primary_pt['point_code']})",
+                "label": f"3D 同源波动连线 ({primary_pt['point_code']})",
             })
             actions.append({
                 "type": "open_sixpack",
                 "object_id": object_id,
                 "point_id": primary_pt["point_id"],
-                "label": f"📊 打开六合图 ({primary_pt['point_code']})",
+                "label": f"打开六合图 ({primary_pt['point_code']})",
             })
         if target_alert:
             actions.append({
                 "type": "ask_ai",
-                "label": f"📝 一键生成 {target_alert['id']} 的 8D 草稿",
+                "label": f"起草 {target_alert['id']} 的 8D 报告",
                 "prompt": f"针对报警 {target_alert['id']} 起草标准 D1-D5 8D 诊断报告",
                 "alert_id": target_alert["id"],
                 "object_id": object_id,
             })
 
         top_rc = root_causes_ranked[0] if root_causes_ranked else None
-        fx_str = "、".join(f["label"] for f in fixtures) if fixtures else "未显式绑定夹具（可在测点主数据补充 RPS 关联）"
+        fx_str = "、".join(f["label"] for f in fixtures) if fixtures else "未绑定夹具（可在质量本体与数据字典中维护 RPS 关联）"
         reply = (
-            f"已完成对 **{obj_name}** 关键异常测点（{', '.join(x['point_code'] for x in focus_items[:3])}）的多源证据会诊：\n"
+            f"已完成 **{obj_name}** 异常测点（{', '.join(x['point_code'] for x in focus_items[:3])}）的统计与本体综合排查：\n"
             f"1. **关联工艺基准 / 夹具**：{fx_str}；\n"
-            f"2. **首要统计特征**：{stat_signals[0]}；\n"
+            f"2. **主要统计特征**：{stat_signals[0]}；\n"
             + (
-                f"3. **本体推理最疑似根因**：**{top_rc['label']}**（置信度参考 **{top_rc['confidence']}%**），建议优先执行：{top_rc['actions'][0] if top_rc['actions'] else '现场复检定位基准'}。\n"
+                f"3. **首要候选根因**：**{top_rc['label']}**（历史闭环权重占比 **{top_rc['confidence']}%**），建议优先核查：{top_rc['actions'][0] if top_rc['actions'] else '现场复检定位基准'}。\n"
                 if top_rc
                 else ""
             )
-            + "点击下方按钮可直接联动 3D 视口高亮定位、绘制同源连线，或一键生成 8D 报告草稿。"
+            + "可通过下方操作直接跳转 3D 视口定位、查看同源波动连线或生成 8D 报告草稿。"
         )
         return reply, cards, actions
 
@@ -1087,7 +1087,7 @@ class AIWorkbenchService:
 
         md = "\n".join([
             f"# 8D 尺寸质量问题诊断报告草稿 — {target['id']}",
-            f"> 起草人：{user['display_name']}（DQMS AI 工作台基于实测证据自动汇总） · 日期：{now_str()[:10]}",
+            f"> 起草人：{user['display_name']}（由系统按实测记录自动汇总，需工程师复核） · 日期：{now_str()[:10]}",
             "",
             "## D1 · 跨职能应急小组（建议角色）",
             "- **组长**：尺寸质量工程师 (DQE)",
@@ -1140,20 +1140,20 @@ class AIWorkbenchService:
             }
         ]
         actions = [
-            {"type": "open_view", "view": "view_alerts", "label": "🚨 打开尺寸预警看板"},
+            {"type": "open_view", "view": "view_alerts", "label": "打开尺寸预警看板"},
         ]
         if target.get("point_id"):
             actions.insert(0, {
                 "type": "pin_cards",
                 "object_id": oid,
                 "point_ids": [target["point_id"]],
-                "label": f"📌 在 3D 定位并弹卡 ({target['feature']})",
+                "label": f"在 3D 定位并弹卡 ({target['feature']})",
             })
             actions.insert(1, {
                 "type": "open_sixpack",
                 "object_id": oid,
                 "point_id": target["point_id"],
-                "label": "📊 查看六合图佐证",
+                "label": "查看六合图佐证",
             })
 
         reply = (
@@ -1305,7 +1305,7 @@ class AIWorkbenchService:
         # Avoid code collision with existing functional dimensions
         if self.conn.execute("SELECT 1 FROM functional_dimensions WHERE object_id=? AND func_code=?", (object_id, func_code)).fetchone():
             func_code = f"{func_code}-{uuid.uuid4().hex[:3].upper()}"
-        fd_name = f"{area} {type_cn}（AI 生成）"
+        fd_name = f"{area} {type_cn}"
 
         evidence["nl2formula"] = {
             "func_code": func_code,
@@ -1347,16 +1347,16 @@ class AIWorkbenchService:
                 "type": "highlight_3d",
                 "object_id": object_id,
                 "point_ids": [p["id"] for p in chosen],
-                "label": f"🎯 在 3D 中查看参与测点 ({len(chosen)})",
+                "label": f"在 3D 中查看参与测点 ({len(chosen)})",
             }
         ]
         cpk_s = f"{spc['cpk']:.3f}" if spc.get("cpk") is not None else "N/A"
         pr_s = f"{spc['pass_rate']:.1f}%" if spc.get("pass_rate") is not None else "N/A"
         reply = (
-            f"已为你自动匹配参与测点并生成符合 AST 白名单规范的 **{type_cn}** 功能尺寸公式：\n"
+            f"已匹配参与测点并生成符合 AST 白名单规范的 **{type_cn}** 功能尺寸公式：\n"
             f"- **表达式**：`{formula}`（公差 `±{tol:.2f} mm`）\n"
-            f"- **历史真实试算**（有效 `{valid_samples}` 台）：`Cpk = {cpk_s}`，合格率 **`{pr_s}`**\n"
-            + ("确认无误后，直接在下方卡片微调名称/公差并点击 **「✓ 确认创建功能尺寸」** 即可正式落库并联动 3D。" if can_create else "当前账号无功能尺寸写入权限，仅供预览。")
+            f"- **历史试算结果**（有效 `{valid_samples}` 台）：`Cpk = {cpk_s}`，合格率 **`{pr_s}`**\n"
+            + ("复核无误后，可在下方调整编码、名称或公差，点击 **「确认创建功能尺寸」** 写入主数据。" if can_create else "当前账号无功能尺寸写入权限，仅供预览。")
         )
         return reply, cards, actions
 
@@ -1398,8 +1398,8 @@ class AIWorkbenchService:
         ]
         pids = [d["point_id"] for d in top]
         actions = [
-            {"type": "highlight_3d", "object_id": object_id, "point_ids": pids, "label": f"🎯 3D 高亮差异测点 ({len(pids)})"},
-            {"type": "pin_cards", "object_id": object_id, "point_ids": pids[:4], "label": "📌 弹出前 4 张卡片"},
+            {"type": "highlight_3d", "object_id": object_id, "point_ids": pids, "label": f"3D 高亮差异测点 ({len(pids)})"},
+            {"type": "pin_cards", "object_id": object_id, "point_ids": pids[:4], "label": "弹出前 4 张统计卡片"},
         ]
         d0 = top[0]
         reply = (
@@ -1463,13 +1463,13 @@ class AIWorkbenchService:
                     for r in oot_rows
                 ],
             })
-        actions = [{"type": "open_view", "view": "view_audit", "label": "🔍 打开 VIN 追溯中心"}]
+        actions = [{"type": "open_view", "view": "view_audit", "label": "打开 VIN 追溯中心"}]
         if oot_rows:
             actions.insert(0, {
                 "type": "highlight_3d",
                 "object_id": oot_rows[0]["object_id"],
                 "point_ids": [r["point_id"] for r in oot_rows],
-                "label": f"🎯 在 3D 高亮该车超差点 ({len(oot_rows)})",
+                "label": f"在 3D 高亮该车超差点 ({len(oot_rows)})",
             })
         reply = (
             f"已完成 VIN **`{vin}`** 的全链路正向追溯：\n"
@@ -1583,18 +1583,18 @@ class AIWorkbenchService:
                 "type": "highlight_3d",
                 "object_id": object_id,
                 "point_ids": top_pids,
-                "label": f"🎯 在 3D 中高亮命中测点 ({len(top_pids)})",
+                "label": f"在 3D 中高亮命中测点 ({len(top_pids)})",
             })
             actions.append({
                 "type": "pin_cards",
                 "object_id": object_id,
                 "point_ids": top_pids[:pin_count],
-                "label": f"📌 3D 弹出前 {min(pin_count, len(top_pids))} 张统计卡片",
+                "label": f"3D 弹出前 {min(pin_count, len(top_pids))} 张统计卡片",
             })
             actions.append({
                 "type": "ask_ai",
-                "label": "🔬 对这些测点做本体根因诊断",
-                "prompt": f"对 {', '.join(x['point_code'] for x in top[:3])} 进行质量本体与统计联合根因诊断",
+                "label": "对这些测点做本体根因分析",
+                "prompt": f"对 {', '.join(x['point_code'] for x in top[:3])} 进行质量本体与统计联合根因分析",
                 "object_id": object_id,
                 "selected_point_ids": top_pids[:4],
             })
