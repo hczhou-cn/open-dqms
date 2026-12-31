@@ -20,6 +20,7 @@ from analysis_service import AnalysisService
 from alert_service import AlertService
 from dictionary_service import DictionaryService
 from ai_workbench import AIWorkbenchService
+from metrology_advanced import MetrologyAdvancedService
 
 
 def benchmark_fields(payload, defaults):
@@ -60,6 +61,7 @@ class VDQSService(
     AlertService,
     DictionaryService,
     AIWorkbenchService,
+    MetrologyAdvancedService,
 ):
 
     def __init__(self, conn: sqlite3.Connection, initialize=True):
@@ -196,6 +198,7 @@ class VDQSService(
                 "point_file_name": r["point_file_name"],
                 "point_file_updated_at": r["point_file_updated_at"],
                 "supplier_code": r["supplier_code"],
+                "parent_object_id": r["parent_object_id"] if "parent_object_id" in r.keys() else "",
                 "default_color_scale_id": r["default_color_scale_id"],
                 "default_pinned": json.loads(r["default_pinned_json"]),
                 "status": r["status"],
@@ -819,13 +822,16 @@ class VDQSService(
         self, user: Dict[str, Any], object_id: str, window_n: int = 0, shift: str = "ALL", **scope
     ) -> Dict[str, Any]:
         self.check_object_scope(user, object_id)
-        candidates = [v["vin"] for v in self._samples(object_id, shift, window_n, **scope)[1]]
+        _, sample_rows = self._samples(object_id, shift, window_n, **scope)
+        candidates = [v["vin"] for v in sample_rows]
         vin_set = set(candidates)
         pts = self.list_points(user, object_id)
         grouped = window.records(self.conn, object_id, shift, vin_set, scope=scope)
+        process_events = self._events_for_samples(object_id, sample_rows)
 
         change_points = []
         shift_diffs = []
+        forecast_alerts = []
         pt_series_by_vin: Dict[str, Dict[str, float]] = {}
         pt_stats: Dict[str, Dict[str, Any]] = {}
 
@@ -856,14 +862,43 @@ class VDQSService(
                 delta = recent_mean - base_mean
                 pct_shift = abs(delta) / half_tol * 100.0
                 if abs(delta) >= 0.15 or pct_shift >= 18.0:
+                    near_ev = next(
+                        (e for e in reversed(process_events) if (not e["area"] or e["area"] == pt["area"])),
+                        None,
+                    )
+                    hint = f"近 {k} 台均值较基线{'正向漂移' if delta > 0 else '负向漂移'} {abs(delta):.3f}mm，疑似夹具松动或换模偏置"
+                    if near_ev:
+                        hint += f"（邻近工艺事件：{near_ev['short_label']} · {near_ev['title']}）"
                     change_points.append({
                         "point_id": pt["id"], "point_code": pt["point_code"], "desc": pt["feature_desc"],
                         "area": pt["area"], "axis": pt["axis"], "kpc_level": pt["kpc_level"],
                         "base_mean": round(base_mean, 3), "recent_mean": round(recent_mean, 3),
                         "delta_mean": round(delta, 3), "pct_tol": round(pct_shift, 1),
                         "recent_k": k, "last1": round(vals[-1], 3),
-                        "hint": f"近 {k} 台均值较基线{'正向漂移' if delta > 0 else '负向漂移'} {abs(delta):.3f}mm，疑似夹具松动或换模偏置",
+                        "matched_event": {
+                            "id": near_ev["id"], "title": near_ev["title"],
+                            "short_label": near_ev["short_label"], "event_time": near_ev["event_time"],
+                        } if near_ev else None,
+                        "hint": hint,
                     })
+
+            # 1b. Drift forecast alert (remaining cycles before OOT)
+            from spc_engine import compute_drift_forecast
+            fc = compute_drift_forecast(recs, pt["upp_tol"], pt["low_tol"], pt["tol_type"], horizon=8)
+            if fc["risk_level"] in ("IMMINENT", "WARNING", "ALREADY_OOT"):
+                near_ev = next(
+                    (e for e in reversed(process_events) if (not e["area"] or e["area"] == pt["area"])),
+                    None,
+                )
+                forecast_alerts.append({
+                    "point_id": pt["id"], "point_code": pt["point_code"], "desc": pt["feature_desc"],
+                    "area": pt["area"], "axis": pt["axis"], "kpc_level": pt["kpc_level"],
+                    "risk_level": fc["risk_level"], "cycles_to_oot": fc["cycles_to_oot"],
+                    "slope_per_unit": fc["slope_per_unit"], "target_limit": fc["target_limit"],
+                    "target_limit_label": fc["target_limit_label"], "last1": round(vals[-1], 3),
+                    "matched_event": near_ev["title"] if near_ev else "",
+                    "hint": fc["summary"],
+                })
 
             # 2. Shift disparity (A班 vs B班)
             a_vals = [float(r["val"]) for r in recs if r["shift"] == "A班"]
@@ -942,6 +977,10 @@ class VDQSService(
         covar_pairs.sort(key=lambda x: x["abs_r"], reverse=True)
 
         oot_total = sum(1 for s in pt_stats.values() if s["oot_rate"] > 0)
+        rank_map = {"IMMINENT": 0, "WARNING": 1, "ALREADY_OOT": 2}
+        forecast_alerts.sort(
+            key=lambda x: (rank_map.get(x["risk_level"], 9), x["cycles_to_oot"] if x["cycles_to_oot"] is not None else 999)
+        )
         return {
             "object_id": object_id,
             "summary": {
@@ -951,11 +990,15 @@ class VDQSService(
                 "symmetry_count": len(symmetry_issues),
                 "shift_diff_count": len(shift_diffs),
                 "covar_count": len(covar_pairs),
+                "forecast_count": len(forecast_alerts),
+                "event_count": len(process_events),
             },
             "change_points": change_points[:15],
             "symmetry_issues": symmetry_issues[:15],
             "shift_diffs": shift_diffs[:15],
             "covar_pairs": covar_pairs[:15],
+            "forecast_alerts": forecast_alerts[:15],
+            "process_events": process_events,
         }
 
     def get_point_correlations(

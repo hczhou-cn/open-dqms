@@ -14,10 +14,13 @@
     view_sixpack: { group: 'analysis', label: '测点六合图' },
     view_spc: { group: 'analysis', label: '批量 SPC' },
     view_funcdim: { group: 'analysis', label: '自定义功能尺寸' },
+    view_attribution: { group: 'analysis', label: '跨工序定责与漂移预警' },
+    view_msa: { group: 'analysis', label: '测量系统分析 (MSA)' },
     view_rules: { group: 'analysis', label: '报警规则中心' },
     view_alerts: { group: 'analysis', label: '尺寸预警管理' },
     view_dictionary: { group: 'manage', label: '质量本体与数据字典' },
     view_master: { group: 'manage', label: '测量对象主数据管理' },
+    view_governance: { group: 'manage', label: '工艺事件与基线版本锁' },
     view_upload: { group: 'manage', label: '测量文件上传与接口' },
     view_colors: { group: 'manage', label: '梯度色差管理' },
     view_rbac: { group: 'manage', label: '用户与功能权限管理' },
@@ -222,6 +225,22 @@
   // 统一为卡片迷你趋势图 & 六合图绑定：即时防遮挡悬停 Last 1 + 右键删除/恢复样本重算！
   function bindChartPointEvents(container, onAfterMutate) {
     if (!container) return;
+    container.querySelectorAll('.evt-marker-hit').forEach(el => {
+      if (el.dataset.evtBound) return;
+      el.dataset.evtBound = '1';
+      el.addEventListener('mouseenter', () => {
+        const rect = el.getBoundingClientRect();
+        showGlobalTip(
+          `<div style="color:#2dd4bf;font-weight:800">工艺变更事件 · ${esc(el.dataset.evtType)}</div>` +
+          `<div><b>${esc(el.dataset.evtTitle)}</b></div>` +
+          `<div>时间：${esc(el.dataset.evtTime)}${el.dataset.evtStation ? ` ｜ 工位：${esc(el.dataset.evtStation)}` : ''}</div>` +
+          (el.dataset.evtDesc ? `<div style="color:#cbd5e1;margin-top:2px">${esc(el.dataset.evtDesc)}</div>` : ''),
+          rect.left + rect.width / 2,
+          rect.top
+        );
+      });
+      el.addEventListener('mouseleave', hideGlobalTip);
+    });
     container.querySelectorAll('.chart-pt-hit').forEach(hit => {
       hit.addEventListener('mouseenter', e => {
         const valNum = parseFloat(hit.dataset.val);
@@ -1028,6 +1047,21 @@
   function renderSceneTitle(data) {
     $('breadcrumb3d').textContent = data.object.breadcrumb +
       (data.playback_vin ? `  |  回放单车: ${data.playback_vin}` : '');
+    const blBtn = $('baseline3dBadge');
+    if (blBtn) {
+      const bl = data.active_baseline;
+      if (bl) {
+        blBtn.style.display = 'inline-flex';
+        blBtn.classList.toggle('drifted', !bl.in_sync);
+        blBtn.textContent = bl.in_sync ? `基线 ${bl.baseline_code}` : `基线偏移 · ${bl.baseline_code}`;
+        blBtn.title = bl.in_sync
+          ? `已锁定基线 ${bl.baseline_code} (SHA-256: ${bl.spec_hash})，当前规格一致 — 点击查看详情`
+          : `当前实时公差或数模已偏离锁定基线 ${bl.baseline_code} — 点击核验差异`;
+        blBtn.onclick = () => metrologyAdvanced?.openGovernanceForObject(data.object.id, 'baselines');
+      } else {
+        blBtn.style.display = 'none';
+      }
+    }
   }
   async function loadObjectInto3D(objId, useDefaultPins = false, preservePins = false) {
     if (!objId || !state.objects.some(obj => obj.id === objId) || !currentUser().perms.view3d) return;
@@ -1329,7 +1363,7 @@
         ${rows.length?`<table class="callout-grid">${rows.map(row=>
           `<tr>${row.map(key=>cells[key]).join('')}${row.length===1?'<td colspan="2"></td>':''}</tr>`
         ).join('')}</table>`:''}
-        ${showTrend?`<div class="callout-chart">${trend ? C.renderMiniTrendSVG(trend, upp, low, { id, type: tType, tolType, activeVin: highlightVin, chartHeight }) :
+        ${showTrend?`<div class="callout-chart">${trend ? C.renderMiniTrendSVG(trend, upp, low, { id, type: tType, tolType, activeVin: highlightVin, chartHeight, processEvents: state.sceneData?.process_events || [] }) :
           (detailFailed ? '趋势加载失败，请重新打开卡片' : '正在加载趋势')}</div>`:''}
         ${(trend && tType === 'point' && state.sceneData.points.find(x => x.id === id)?.excluded_count > 0)
           ? `<div class="callout-excl-bar"><span>⚠ 已剔除 ${state.sceneData.points.find(x => x.id === id).excluded_count} 个异常样本</span><button class="btn-restore-excl" data-pt-id="${esc(id)}">一键恢复</button></div>`
@@ -2073,17 +2107,31 @@
     const inWinEcn = tolChanges.filter(c => firstT && lastT && c.effective_at > firstT && c.effective_at <= lastT).length;
     const ecnTag = inWinEcn > 0 ? ` ｜ ⚠ 窗口内含 ${inWinEcn} 次 ECN 公差变更` : (tolChanges.length ? ` ｜ 历史含 ${tolChanges.length} 次 ECN 变更` : '');
     $('sixMetaTag').textContent = `公差: ${data.meta.tol_type === 'UNILATERAL_UPPER' ? '≤' + data.meta.upp_tol : data.meta.tol_type === 'UNILATERAL_LOWER' ? '≥' + data.meta.low_tol : '[' + data.meta.low_tol + ', ' + data.meta.upp_tol + ']'} mm ｜ 候选 VIN: ${data.sample_vins.length} ｜ 有效样本: ${data.spc.n} ｜ 已剔除样本: ${outCnt}${ecnTag}`;
-    $('sixPackContainer').innerHTML = C.renderSixPackHTML(data.meta, data.records, data.spc, t, tolChanges);
+    $('sixPackContainer').innerHTML = C.renderSixPackHTML(data.meta, data.records, data.spc, t, tolChanges, data.process_events || [], data.drift_forecast || null);
 
-    // Bind hover tooltips on ECN vertical marker lines inside Six-Pack trend charts
+    // Bind hover tooltips on ECN & Process Event vertical marker lines inside Six-Pack trend charts
     $('sixPackContainer').querySelectorAll('.ecn-marker-hit').forEach(el => {
       el.addEventListener('mouseenter', () => {
         const rect = el.getBoundingClientRect();
         showGlobalTip(
-          `<div style="color:#fbbf24;font-weight:800">📋 ECN 公差变更节点</div>` +
+          `<div style="color:#fbbf24;font-weight:800">ECN 公差变更节点</div>` +
           `<div>生效时间：${esc(el.dataset.ecnTime)}</div>` +
           `<div>公差变更：${esc(el.dataset.ecnPrev)} → <b style="color:#38bdf8">${esc(el.dataset.ecnNext)} mm</b></div>` +
           `<div>变更原因：${esc(el.dataset.ecnReason)}（${esc(el.dataset.ecnOp)}）</div>`,
+          rect.left + rect.width / 2,
+          rect.top
+        );
+      });
+      el.addEventListener('mouseleave', hideGlobalTip);
+    });
+    $('sixPackContainer').querySelectorAll('.evt-marker-hit').forEach(el => {
+      el.addEventListener('mouseenter', () => {
+        const rect = el.getBoundingClientRect();
+        showGlobalTip(
+          `<div style="color:#2dd4bf;font-weight:800">工艺变更事件 · ${esc(el.dataset.evtType)}</div>` +
+          `<div><b>${esc(el.dataset.evtTitle)}</b></div>` +
+          `<div>发生时间：${esc(el.dataset.evtTime)}${el.dataset.evtStation ? ` ｜ 工位：${esc(el.dataset.evtStation)}` : ''}</div>` +
+          (el.dataset.evtDesc ? `<div style="color:#cbd5e1;margin-top:2px">${esc(el.dataset.evtDesc)}</div>` : ''),
           rect.left + rect.width / 2,
           rect.top
         );
@@ -2122,6 +2170,7 @@
   }
 
   const rules=window.createRuleCenter?.({byId:$,api,esc,state,toast,switchView});
+  const metrologyAdvanced=window.createMetrologyAdvanced?.({byId:$,api,esc,state,currentUser,toast,switchView,sampleParams});
   const cockpit=window.createCockpit?.({byId:$,api,esc,state,currentUser,followObject,sampleParams,
     openSixPack,downloadCSV,updateSampleTriggerLabel,
     async showTicket(ticket) {
@@ -3414,6 +3463,9 @@
     else if (viewId === 'view_sixpack') await renderSixPack();
     else if (viewId === 'view_spc') await renderBatchSPC();
     else if (viewId === 'view_funcdim') await renderFuncDimView();
+    else if (viewId === 'view_attribution' && metrologyAdvanced) await metrologyAdvanced.enterAttribution();
+    else if (viewId === 'view_msa' && metrologyAdvanced) await metrologyAdvanced.enterMsa();
+    else if (viewId === 'view_governance' && metrologyAdvanced) await metrologyAdvanced.enterGovernance();
     else if (viewId === 'view_upload') await renderUploadView();
     else if (viewId === 'view_rules') await rules.enter(objectId);
     else if (viewId === 'view_alerts') await renderAlertsView();
@@ -4611,6 +4663,7 @@
     const s = d.summary || {};
     const tabLabels = {
       drift: `拐点漂移(${s.change_point_count || 0})`,
+      forecast: `趋势预警(${s.forecast_count || 0})`,
       symmetry: `左右对称(${s.symmetry_count || 0})`,
       shift: `班次差异(${s.shift_diff_count || 0})`,
       covar: `同源联动(${s.covar_count || 0})`
@@ -4622,7 +4675,7 @@
 
     const tab = state.insightTab;
     if (tab === 'drift') {
-      if (!d.change_points.length) { body.innerHTML = '<div style="padding:16px;color:#16a34a;font-weight:600">✓ 未检测到显著均值突变或漂移拐点</div>'; return; }
+      if (!d.change_points.length) { body.innerHTML = '<div style="padding:16px;color:#16a34a;font-weight:600">未检测到显著均值突变或漂移拐点</div>'; return; }
       body.innerHTML = d.change_points.map(it => `
         <div class="insight-item" data-act="focus_pt" data-pt="${it.point_id}">
           <div style="display:flex;justify-content:space-between;align-items:center">
@@ -4630,8 +4683,26 @@
             <span class="badge ${Math.abs(it.delta_mean) >= 0.35 ? 'badge-red' : 'badge-yellow'}">ΔMean ${it.delta_mean >= 0 ? '+' : ''}${it.delta_mean}mm</span>
           </div>
           <div style="font-size:11px;color:#475569;margin:3px 0">${esc(it.area)} · 基线 ${it.base_mean} → 近${it.recent_k}台 <b>${it.recent_mean}</b></div>
+          ${it.matched_event ? `<div style="font-size:10.5px;color:#007a87;margin-bottom:2px">工艺事件：[${esc(it.matched_event.short_label)}] ${esc(it.matched_event.title)}</div>` : ''}
           <div style="font-size:11px;color:#b45309">${esc(it.hint)}</div>
         </div>`).join('');
+    } else if (tab === 'forecast') {
+      const fcs = d.forecast_alerts || [];
+      if (!fcs.length) { body.innerHTML = '<div style="padding:16px;color:#16a34a;font-weight:600">当前无临近超差的持续漂移测点</div>'; return; }
+      body.innerHTML = fcs.map(it => {
+        const tag = it.risk_level === 'IMMINENT' ? `≤${it.cycles_to_oot}台触线` : (it.risk_level === 'WARNING' ? `≈${it.cycles_to_oot}台触线` : '已超差');
+        const cls = it.risk_level === 'IMMINENT' ? 'badge-red' : (it.risk_level === 'WARNING' ? 'badge-yellow' : 'badge-purple');
+        return `
+        <div class="insight-item" data-act="focus_pt" data-pt="${esc(it.point_id)}">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <b class="mono" style="color:#073b52;font-size:12px">${esc(it.point_code)}</b>
+            <span class="badge ${cls}">${tag}</span>
+          </div>
+          <div style="font-size:11px;color:#475569;margin:3px 0">${esc(it.area)} · 速率 ${it.slope_per_unit >= 0 ? '+' : ''}${it.slope_per_unit}mm/台 · Last1=${it.last1}</div>
+          ${it.matched_event ? `<div style="font-size:10.5px;color:#007a87">邻近事件：${esc(it.matched_event)}</div>` : ''}
+          <div style="font-size:11px;color:#b45309">${esc(it.hint)}</div>
+        </div>`;
+      }).join('');
     } else if (tab === 'symmetry') {
       if (!d.symmetry_issues.length) { body.innerHTML = '<div style="padding:16px;color:#16a34a;font-weight:600">✓ 左右镜像测点整体对称良好</div>'; return; }
       body.innerHTML = d.symmetry_issues.map(it => `

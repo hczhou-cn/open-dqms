@@ -6,7 +6,7 @@ from improvement import ImprovementService
 from cockpit import CockpitService
 from benchmarking import BenchmarkService
 from typing import Any, Dict, Optional
-from spc_engine import summarize_points, compute_spc, is_oot, evaluate_color
+from spc_engine import summarize_points, compute_spc, compute_drift_forecast, is_oot, evaluate_color
 from service_core import AppError
 
 
@@ -159,6 +159,7 @@ class AnalysisService(ImprovementService, CockpitService, BenchmarkService):
                         ok += 1
             vin_pass_rates[v["vin"]] = round((ok / tot) * 100.0, 1) if tot else None
 
+        process_events = self._events_for_samples(object_id, samples)
         if compact:
             # Store each distinct style once. Null cells represent missing readings.
             palette, sources = {}, {}
@@ -179,9 +180,10 @@ class AnalysisService(ImprovementService, CockpitService, BenchmarkService):
                     packed.append(cell)
                 row["cells"] = packed
             return dict(**extra, palette=list(palette), sources=list(sources), areas=areas, vins=vins,
-                        rows=rows_out, vin_pass_rates=vin_pass_rates)
+                        rows=rows_out, vin_pass_rates=vin_pass_rates, process_events=process_events)
         return {
-            **extra, "color_scale": cs, "areas": areas, "vins": vins, "rows": rows_out, "vin_pass_rates": vin_pass_rates
+            **extra, "color_scale": cs, "areas": areas, "vins": vins, "rows": rows_out,
+            "vin_pass_rates": vin_pass_rates, "process_events": process_events
         }
 
     def get_six_pack(
@@ -272,6 +274,8 @@ class AnalysisService(ImprovementService, CockpitService, BenchmarkService):
                     })
                 prev = tr
 
+        process_events = self._events_for_samples(obj_id, samples)
+        drift_forecast = compute_drift_forecast(recs, upp, low, tol_type, horizon=6)
         return {
             "target_type": target_type,
             "object_id": obj_id,
@@ -280,6 +284,8 @@ class AnalysisService(ImprovementService, CockpitService, BenchmarkService):
             "records": recs,
             "spc": spc,
             "tolerance_changes": tolerance_changes,
+            "process_events": process_events,
+            "drift_forecast": drift_forecast,
             "before_after": before_after,
             "window_n": window_n,
             "shift": shift or "ALL",

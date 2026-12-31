@@ -140,7 +140,17 @@
         }
         else {
           const v=vins[j];
-          cell(head,v.vin.slice(-5)+' '+v.shift,'vin',null,j).title=v.vin+' · '+v.mtime+' · 3D 回放';
+          const evs=(this.data.process_events||[]).filter(e=>e.sample_index===j || e.vin===v.vin);
+          const th=cell(head,v.vin.slice(-5)+' '+v.shift,'vin',null,j);
+          if (evs.length) {
+            const tag=document.createElement('span');
+            tag.className='carpet-evt-tag';
+            tag.textContent=evs[0].short_label||'EVT';
+            th.appendChild(tag);
+            th.title=v.vin+' · '+v.mtime+' ｜ 工艺事件: '+evs.map(e=>`[${e.short_label}] ${e.title} (${e.event_time})`).join('；');
+          } else {
+            th.title=v.vin+' · '+v.mtime+' · 3D 回放';
+          }
         }
       });
       const body = table.createTBody();

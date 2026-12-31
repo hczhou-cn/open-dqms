@@ -853,6 +853,87 @@ class VDQSRequestHandler(BaseHTTPRequestHandler):
             self._send_json({"audit_logs": svc.list_audit_logs(user, int(qs.get("limit", "100")))})
             return
 
+        # P0-1: Process / Equipment Change Events
+        if method == "GET" and path == "/api/v1/process-events":
+            oid = qs.get("object_id", "obj_biw_cmm")
+            self._send_json({
+                "events": svc.list_process_events(
+                    user, oid, qs.get("event_type", "ALL"), qs.get("start_time", ""), qs.get("end_time", "")
+                )
+            })
+            return
+        if method == "POST" and path == "/api/v1/process-events":
+            self._send_json(svc.create_process_event(user, self._read_json()), 201)
+            return
+        m_pe = _match(path, r"^/api/v1/process-events/([^/]+)$")
+        if method == "DELETE" and m_pe:
+            self._send_json(svc.delete_process_event(user, m_pe[0]))
+            return
+
+        # P0-2: Upstream-Downstream BOM Tree & Error Contribution Attribution
+        m_obj_parent = _match(path, r"^/api/v1/objects/([^/]+)/parent$")
+        if method == "PATCH" and m_obj_parent:
+            body = self._read_json()
+            self._send_json(svc.update_object_parent(user, m_obj_parent[0], body.get("parent_object_id", "")))
+            return
+        if method == "GET" and path == "/api/v1/bom/tree":
+            self._send_json(svc.get_bom_tree(user))
+            return
+        if method == "GET" and path == "/api/v1/bom/links":
+            self._send_json({"links": svc.list_bom_links(user, qs.get("parent_object_id", ""))})
+            return
+        if method == "POST" and path == "/api/v1/bom/links":
+            self._send_json(svc.create_bom_link(user, self._read_json()), 201)
+            return
+        m_blnk = _match(path, r"^/api/v1/bom/links/([^/]+)$")
+        if method == "DELETE" and m_blnk:
+            self._send_json(svc.delete_bom_link(user, m_blnk[0]))
+            return
+        if method == "GET" and path == "/api/v1/analytics/bom-attribution":
+            self._send_json(
+                svc.analyze_bom_attribution(
+                    user,
+                    qs.get("parent_object_id", "obj_biw_cmm"),
+                    qs.get("parent_point_id", ""),
+                    window_n=int(qs.get("window_n", "30") or "30"),
+                    shift=qs.get("shift", "ALL"),
+                    **scope,
+                )
+            )
+            return
+
+        # P1-3: MSA (GR&R & Bilateral Bias)
+        if method == "GET" and path == "/api/v1/msa/studies":
+            self._send_json({"studies": svc.list_msa_studies(user, qs.get("object_id", "ALL"))})
+            return
+        if method == "POST" and path == "/api/v1/msa/studies":
+            self._send_json(svc.create_msa_study(user, self._read_json()), 201)
+            return
+        m_msa = _match(path, r"^/api/v1/msa/studies/([^/]+)$")
+        if method == "DELETE" and m_msa:
+            self._send_json(svc.delete_msa_study(user, m_msa[0]))
+            return
+
+        # P1-4: Baseline Version Lock & Drift Forecast
+        if method == "GET" and path == "/api/v1/baselines":
+            self._send_json(svc.list_baselines(user, qs.get("object_id", "obj_biw_cmm")))
+            return
+        if method == "POST" and path == "/api/v1/baselines":
+            self._send_json(svc.create_baseline_snapshot(user, self._read_json()), 201)
+            return
+        if method == "GET" and path == "/api/v1/analytics/drift-forecast":
+            self._send_json(
+                svc.get_object_drift_forecast(
+                    user,
+                    qs.get("object_id", "obj_biw_cmm"),
+                    window_n=int(qs.get("window_n", "30") or "30"),
+                    shift=qs.get("shift", "ALL"),
+                    horizon=int(qs.get("horizon", "8") or "8"),
+                    **scope,
+                )
+            )
+            return
+
         self._send_json({"error": f"Not found: {method} {path}"}, 404)
 
     def do_GET(self) -> None:

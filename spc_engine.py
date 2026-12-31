@@ -455,6 +455,128 @@ def pearson_r(xs: List[float], ys: List[float]) -> Optional[float]:
     return round(max(-1.0, min(1.0, num / (dx * dy))), 4)
 
 
+def compute_drift_forecast(
+    records: List[Dict[str, Any]],
+    upp_tol: float,
+    low_tol: float,
+    tol_type: str = "BILATERAL",
+    horizon: int = 8,
+) -> Dict[str, Any]:
+    """Weighted linear regression + EWMA drift extrapolator to estimate remaining cycles before OOT."""
+    valid = valid_records(records)
+    n = len(valid)
+    if n < 6:
+        return {
+            "available": False,
+            "n": n,
+            "risk_level": "INSUFFICIENT",
+            "slope_per_unit": None,
+            "r_squared": None,
+            "ewma_last": None,
+            "fitted_last": None,
+            "direction": "NONE",
+            "target_limit": None,
+            "target_limit_label": "",
+            "cycles_to_oot": None,
+            "forecast_vals": [],
+            "summary": "有效样本不足 6 台，暂不外推趋势",
+        }
+
+    xs = [float(r["val"]) for r in valid]
+    tail = xs[-min(n, 20):]
+    m = len(tail)
+
+    # EWMA smoothing (lambda = 0.30) for robust level estimation
+    lam = 0.30
+    ewma = tail[0]
+    for v in tail[1:]:
+        ewma = lam * v + (1.0 - lam) * ewma
+
+    # Exponentially-weighted least squares on recent tail
+    weights = [0.88 ** (m - 1 - i) for i in range(m)]
+    w_sum = sum(weights)
+    t_bar = sum(weights[i] * i for i in range(m)) / w_sum
+    y_bar = sum(weights[i] * tail[i] for i in range(m)) / w_sum
+    s_tt = sum(weights[i] * ((i - t_bar) ** 2) for i in range(m))
+    s_ty = sum(weights[i] * (i - t_bar) * (tail[i] - y_bar) for i in range(m))
+    slope = (s_ty / s_tt) if s_tt > 1e-12 else 0.0
+    intercept = y_bar - slope * t_bar
+    fitted_last = intercept + slope * (m - 1)
+
+    ss_tot = sum(weights[i] * ((tail[i] - y_bar) ** 2) for i in range(m))
+    ss_res = sum(weights[i] * ((tail[i] - (intercept + slope * i)) ** 2) for i in range(m))
+    r_sq = max(0.0, min(1.0, 1.0 - (ss_res / ss_tot))) if ss_tot > 1e-12 else 0.0
+
+    # Anchor forecast at blend of EWMA & fitted regression endpoint to avoid wild spikes
+    anchor = 0.6 * fitted_last + 0.4 * ewma
+    forecast_vals = [round(anchor + slope * step, 4) for step in range(1, max(1, horizon) + 1)]
+
+    tol_span = max(abs(upp_tol - low_tol), abs(upp_tol), abs(low_tol), 0.1)
+    min_slope = max(tol_span * 0.0035, 0.0025)
+
+    has_upper = tol_type != "UNILATERAL_LOWER"
+    has_lower = tol_type != "UNILATERAL_UPPER"
+    last_val = tail[-1]
+    already_oot = is_oot(last_val, upp_tol, low_tol, tol_type) or is_oot(anchor, upp_tol, low_tol, tol_type)
+
+    direction = "UP" if slope > min_slope else ("DOWN" if slope < -min_slope else "FLAT")
+    target_limit = None
+    target_limit_label = ""
+    cycles_to_oot = None
+    risk_level = "STABLE"
+    summary = "趋势受控，近期无明显单向漂移风险"
+
+    if direction == "UP" and has_upper:
+        target_limit = upp_tol
+        target_limit_label = "USL"
+    elif direction == "DOWN" and has_lower:
+        target_limit = low_tol
+        target_limit_label = "LSL"
+
+    if already_oot:
+        if target_limit is not None and r_sq >= 0.08:
+            risk_level = "ALREADY_OOT"
+            cycles_to_oot = 0
+            summary = f"已超差且仍以 {slope:+.4f} mm/台 向 {target_limit_label} 持续偏移"
+        else:
+            risk_level = "ALREADY_OOT"
+            cycles_to_oot = 0
+            summary = "最新状态已超出公差带，建议结合工艺事件排查"
+    elif target_limit is not None and r_sq >= 0.10:
+        dist = target_limit - anchor
+        if (direction == "UP" and dist > 0) or (direction == "DOWN" and dist < 0):
+            rem = dist / slope
+            if 0 < rem <= 5.5:
+                cycles_to_oot = max(1, int(round(rem)))
+                risk_level = "IMMINENT"
+                summary = f"预计约 {cycles_to_oot} 台后触碰 {target_limit_label} ({target_limit:+.2f} mm)，漂移速率 {slope:+.4f} mm/台"
+            elif 5.5 < rem <= 18.0:
+                cycles_to_oot = int(round(rem))
+                risk_level = "WARNING"
+                summary = f"按当前速率 ({slope:+.4f} mm/台) 预计约 {cycles_to_oot} 台后逼近 {target_limit_label}"
+            elif 18.0 < rem <= 35.0:
+                cycles_to_oot = int(round(rem))
+                risk_level = "WATCH"
+                summary = f"存在缓慢单向漂移，预计约 {cycles_to_oot} 台后接近 {target_limit_label}"
+
+    return {
+        "available": True,
+        "n": n,
+        "risk_level": risk_level,
+        "slope_per_unit": round(slope, 5),
+        "r_squared": round(r_sq, 3),
+        "ewma_last": round(ewma, 4),
+        "fitted_last": round(anchor, 4),
+        "last_val": round(last_val, 4),
+        "direction": direction,
+        "target_limit": target_limit,
+        "target_limit_label": target_limit_label,
+        "cycles_to_oot": cycles_to_oot,
+        "forecast_vals": forecast_vals,
+        "summary": summary,
+    }
+
+
 # --- Lightweight CAD Model Converter Adapter (FR-001 / EX-05) ---
 def convert_lightweight_model(file_name: str, file_bytes: bytes) -> Tuple[str, str, str, str]:
     """Compatibility entry point for validated static GLB."""

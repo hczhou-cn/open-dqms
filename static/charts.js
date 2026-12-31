@@ -37,6 +37,21 @@
     const ptId = pointMeta ? (pointMeta.id || '') : '';
     const isPoint = !pointMeta || pointMeta.type !== 'fd';
     const activeVin = pointMeta ? (pointMeta.activeVin || '') : '';
+    const evtList = Array.isArray(pointMeta?.processEvents) ? pointMeta.processEvents : [];
+    const firstT = valid[0]?.time || '';
+    const lastT = valid[valid.length - 1]?.time || '';
+    const miniEvtLines = (evtList.length && firstT && lastT) ? evtList.map(ev => {
+      if (!ev.event_time || ev.event_time < firstT || ev.event_time > lastT) return '';
+      const idx = valid.findIndex(r => (r.time || '') >= ev.event_time);
+      if (idx < 0) return '';
+      const x = idx > 0 ? (sx(idx - 1) + sx(idx)) / 2 : sx(0);
+      return `<g class="evt-marker-group">
+        <line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${h - padB}" stroke="${esc(ev.color || '#007a87')}" stroke-width="1.1" stroke-dasharray="2,2"/>
+        <rect class="evt-marker-hit" x="${(x - 5).toFixed(1)}" y="${padT}" width="10" height="${h - padT - padB}" fill="transparent" style="cursor:pointer"
+          data-evt-time="${esc(ev.event_time)}" data-evt-type="${esc(ev.event_type_label || ev.short_label || '')}"
+          data-evt-title="${esc(ev.title || '')}" data-evt-station="${esc(ev.station_code || '')}" data-evt-desc="${esc(ev.description || '')}"/>
+      </g>`;
+    }).join('') : '';
     let playheadLine = '';
     const dots = valid.map((r, i) => {
       const oot = r.is_oot ?? (r.val > uppTol || r.val < lowTol);
@@ -61,6 +76,7 @@
       <line x1="${padL}" y1="${yZero.toFixed(1)}" x2="${w - padR}" y2="${yZero.toFixed(1)}" stroke="#22c55e" stroke-width="0.9" stroke-dasharray="2,2"/>
       <line display="${hasUpper ? 'inline' : 'none'}" x1="${padL}" y1="${yUsl.toFixed(1)}" x2="${w - padR}" y2="${yUsl.toFixed(1)}" stroke="#ef4444" stroke-width="1" stroke-dasharray="3,2"/>
       <line display="${hasLower ? 'inline' : 'none'}" x1="${padL}" y1="${yLsl.toFixed(1)}" x2="${w - padR}" y2="${yLsl.toFixed(1)}" stroke="#ef4444" stroke-width="1" stroke-dasharray="3,2"/>
+      ${miniEvtLines}
       ${playheadLine}
       <text display="${hasUpper ? 'inline' : 'none'}" x="${padL - 3}" y="${(yUsl + 3).toFixed(1)}" text-anchor="end" font-size="8" fill="#ef4444">${uppTol.toFixed(fine?3:1)}</text>
       <text display="${h < 50 ? 'none' : 'inline'}" x="${padL - 3}" y="${(yZero + 3).toFixed(1)}" text-anchor="end" font-size="8" fill="#64748b">0.0</text>
@@ -70,8 +86,8 @@
     </svg>`;
   }
 
-  // Full 6-Pack SVG renderer (hover tooltip + right-click delete sample + ECN tolerance change markers!)
-  function renderSixPackHTML(meta, records, spc, targetType, toleranceChanges) {
+  // Full 6-Pack SVG renderer (hover tooltip + right-click delete sample + ECN/Process Event markers + Drift Forecast!)
+  function renderSixPackHTML(meta, records, spc, targetType, toleranceChanges, processEvents, driftForecast) {
     const valid = (records || []).filter(r => !r.is_outlier && !r.is_revoked && !r.is_superseded);
     if (!spc.n) return '<div class="card">当前范围无有效样本，无法计算过程能力。已剔除的样本可从三维测点卡恢复。</div>';
     const hasUpper = meta.tol_type !== 'UNILATERAL_LOWER';
@@ -81,6 +97,8 @@
     const margin = fine ? Math.max(0.001, (upp-low)*0.1) : 0.08;
     const isPoint = targetType !== 'fd';
     const ecnList = Array.isArray(toleranceChanges) ? toleranceChanges : [];
+    const evtList = Array.isArray(processEvents) ? processEvents : [];
+    const fcObj = (driftForecast && driftForecast.available) ? driftForecast : null;
 
     function fmtTolBand(lo, hi, ttype) {
       const digits = fineTolerance(hi, lo) ? 3 : 2;
@@ -115,14 +133,48 @@
       return out.join('');
     }
 
-    function buildLineSvg(recList, series, lines, highlightArr, labelName, deletable, showEcn) {
+    function buildProcessEventMarkers(recList, sx, pT, h, pB) {
+      if (!evtList.length || !recList.length) return '';
+      const firstT = recList[0].measure_time || '';
+      const lastT = recList[recList.length - 1].measure_time || '';
+      if (!firstT || !lastT) return '';
+      const out = [];
+      let lastEvtX = -999;
+      let lane = 0;
+      for (const ev of evtList) {
+        const et = ev.event_time || '';
+        if (!et || et < firstT || et > lastT) continue;
+        const idx = recList.findIndex(r => (r.measure_time || '') >= et);
+        if (idx < 0) continue;
+        const x = idx > 0 ? (sx(idx - 1) + sx(idx)) / 2 : sx(0);
+        if (x - lastEvtX < 40) lane = (lane + 1) % 3;
+        else lane = 0;
+        lastEvtX = x;
+        const col = ev.color || '#007a87';
+        const tag = (ev.short_label || 'EVT').slice(0, 4);
+        const pillY = h - pB - 15 - lane * 15;
+        out.push(`<g class="evt-marker-group">
+          <line x1="${x.toFixed(1)}" y1="${pT}" x2="${x.toFixed(1)}" y2="${h - pB}" stroke="${esc(col)}" stroke-width="1.35" stroke-dasharray="3,2"/>
+          <rect x="${(x - 18).toFixed(1)}" y="${pillY.toFixed(1)}" width="36" height="13" rx="2" fill="${esc(col)}" fill-opacity="0.92"/>
+          <text x="${x.toFixed(1)}" y="${(pillY + 9.2).toFixed(1)}" text-anchor="middle" font-size="8" font-weight="700" fill="#ffffff">${esc(tag)}</text>
+          <rect class="evt-marker-hit" x="${(x - 10).toFixed(1)}" y="${pT}" width="20" height="${h - pT - pB}" fill="transparent" style="cursor:pointer"
+            data-evt-time="${esc(et)}" data-evt-type="${esc(ev.event_type_label || ev.short_label || '')}"
+            data-evt-title="${esc(ev.title || '')}" data-evt-station="${esc(ev.station_code || '')}" data-evt-desc="${esc(ev.description || '')}"/>
+        </g>`);
+      }
+      return out.join('');
+    }
+
+    function buildLineSvg(recList, series, lines, highlightArr, labelName, deletable, showEcn, showForecast) {
       const w = 420, h = 195, pL = 44, pR = fine ? 72 : 54, pT = 16, pB = 26;
       if (!series.length) return `<svg viewBox="0 0 ${w} ${h}" class="sixpack-svg"><text x="210" y="95" text-anchor="middle" fill="#94a3b8">无有效样本</text></svg>`;
-      const allY = [...series, ...lines.map(l => l.v)];
+      const fcSeries = (showForecast && fcObj && fcObj.risk_level !== 'STABLE' && Array.isArray(fcObj.forecast_vals)) ? fcObj.forecast_vals.slice(0, 5) : [];
+      const allY = [...series, ...fcSeries, ...lines.map(l => l.v)];
       const maxY = Math.max(...allY) + margin;
       const minY = Math.min(...allY) - margin;
       const span = Math.max(0.01, maxY - minY);
-      const sx = i => pL + (series.length <= 1 ? (w - pL - pR) / 2 : (i / (series.length - 1)) * (w - pL - pR));
+      const totalSlots = series.length + fcSeries.length;
+      const sx = i => pL + (totalSlots <= 1 ? (w - pL - pR) / 2 : (i / (totalSlots - 1)) * (w - pL - pR));
       const sy = v => pT + ((maxY - v) / span) * (h - pT - pB);
 
       const gridLines = [0, 0.25, 0.5, 0.75, 1].map(f => {
@@ -132,10 +184,14 @@
                 <text x="${pL - 5}" y="${(y + 3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="#64748b">${val.toFixed(fine?3:2)}</text>`;
       }).join('');
 
+      const usedLabelYs = [];
       const refLines = lines.map(l => {
         const y = sy(l.v);
+        let ly = y + 3;
+        while (usedLabelYs.some(prev => Math.abs(prev - ly) < 9.5)) ly += 9.5;
+        usedLabelYs.push(ly);
         return `<line x1="${pL}" y1="${y.toFixed(1)}" x2="${w - pR}" y2="${y.toFixed(1)}" stroke="${l.color}" stroke-width="1.2" stroke-dasharray="${l.dash || ''}"/>
-                <text x="${w - pR + 4}" y="${(y + 3).toFixed(1)}" font-size="9" font-weight="600" fill="${l.color}">${l.label}=${l.v.toFixed(fine?3:2)}</text>`;
+                <text x="${w - pR + 4}" y="${ly.toFixed(1)}" font-size="9" font-weight="600" fill="${l.color}">${l.label}=${l.v.toFixed(fine?3:2)}</text>`;
       }).join('');
 
       const poly = series.map((v, i) => `${sx(i).toFixed(1)},${sy(v).toFixed(1)}`).join(' ');
@@ -158,12 +214,15 @@
       }).join('');
 
       const ecnMarkers = showEcn ? buildEcnMarkers(recList, sx, pT, h, pB) : '';
+      const evtMarkers = showEcn ? buildProcessEventMarkers(recList, sx, pT, h, pB) : '';
+      const fcPoly = fcSeries.length ? `<polyline fill="none" stroke="#d97706" stroke-width="1.6" stroke-dasharray="4,3" points="${[`${sx(series.length - 1).toFixed(1)},${sy(series[series.length - 1]).toFixed(1)}`, ...fcSeries.map((v, k) => `${sx(series.length + k).toFixed(1)},${sy(v).toFixed(1)}`)].join(' ')}"/>` : '';
       return `<svg viewBox="0 0 ${w} ${h}" class="sixpack-svg">
         <rect x="${pL}" y="${pT}" width="${w - pL - pR}" height="${h - pT - pB}" fill="#fff" stroke="#cbd5e1"/>
-        ${gridLines}${refLines}${ecnMarkers}
+        ${gridLines}${refLines}${ecnMarkers}${evtMarkers}
         <polyline fill="none" stroke="#2563eb" stroke-width="1.6" points="${poly}"/>
+        ${fcPoly}
         ${dots}
-        <text x="${w / 2}" y="${h - 6}" text-anchor="middle" font-size="9.5" fill="#64748b">样本序列 (N=${series.length}${deletable ? ' · 悬停看偏差 · 右键可剔除重算' : ''})</text>
+        <text x="${w / 2}" y="${h - 6}" text-anchor="middle" font-size="9.5" fill="#64748b">样本序列 (N=${series.length}${fcSeries.length ? ` + 虚线外推 ${fcSeries.length} 台` : ''}${deletable ? ' · 悬停看偏差 · 右键可剔除重算' : ''})</text>
       </svg>`;
     }
 
@@ -180,6 +239,7 @@
       spc.nelson_violations,
       'Last 1 / 单值偏差',
       isPoint,
+      true,
       true
     );
 
@@ -316,7 +376,8 @@
             <span>预期PPM: <b>${spc.ppm_expected.toLocaleString()}</b></span>
           </div>
           ${spc.small_sample_warning ? `<div class="nelson-alert" style="background:#fefce8;color:#854d0e;border-color:#fde047">⚠ 样本量提示：当前有效样本 N=${spc.n} &lt; 25，能力指数仅供参考</div>` : ''}
-          ${(spc.nelson_flags && spc.nelson_flags.length) ? `<div class="nelson-alert">⚠ Nelson 判异命中: ${spc.nelson_flags.join(' ｜ ')}</div>` : `<div class="nelson-ok">✓ 未触发 Nelson 统计判异规则 (过程受控)</div>`}
+          ${(spc.nelson_flags && spc.nelson_flags.length) ? `<div class="nelson-alert">Nelson 判异命中: ${spc.nelson_flags.join(' ｜ ')}</div>` : `<div class="nelson-ok">未触发 Nelson 统计判异规则 (过程受控)</div>`}
+          ${(fcObj && fcObj.risk_level !== 'STABLE' && fcObj.risk_level !== 'INSUFFICIENT') ? `<div class="nelson-alert" style="margin-top:4px;background:#fffbeb;color:#92400e;border-color:#f59e0b">趋势外推预警：${esc(fcObj.summary)} (R²=${fcObj.r_squared})</div>` : ''}
         </div>
       </div>`;
 

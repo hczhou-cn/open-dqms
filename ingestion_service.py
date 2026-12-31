@@ -122,29 +122,69 @@ class IngestionService:
         batch_id = f"BAT-{datetime.now().strftime('%Y%m%d')}-{uuid.uuid4().hex[:16].upper()}"
         status = "Quarantine" if quarantine_rows else "Committed"
 
-        self.conn.execute(
-            """INSERT INTO upload_batches (id, object_id, interface_type, file_name, sha256, vin_count,
-               point_count, record_count, status, uploaded_by, uploaded_at, notes)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (
-                batch_id,
-                object_id,
-                detected_iface,
-                file_name,
-                sha,
-                len(vins_seen),
-                len(pts_seen),
-                len(parsed),
-                status,
-                user["username"],
-                now_str(),
-                (
-                    f"隔离异常项 {len(quarantine_rows)} 条"
-                    if quarantine_rows
-                    else f"通过接口 [{detected_iface}] 自动校验入库"
-                ),
-            ),
+        has_bl_table = bool(
+            self.conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='baseline_snapshots'"
+            ).fetchone()
         )
+        active_bl_id = ""
+        if has_bl_table:
+            active_bl = self.conn.execute(
+                "SELECT id FROM baseline_snapshots WHERE object_id=? AND status='LOCKED' ORDER BY created_at DESC LIMIT 1",
+                (object_id,),
+            ).fetchone()
+            active_bl_id = active_bl["id"] if active_bl else ""
+
+        batch_cols = {r[1] for r in self.conn.execute("PRAGMA table_info(upload_batches)")}
+        if "baseline_id" in batch_cols:
+            self.conn.execute(
+                """INSERT INTO upload_batches (id, object_id, interface_type, file_name, sha256, vin_count,
+                   point_count, record_count, status, uploaded_by, uploaded_at, notes, baseline_id)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    batch_id,
+                    object_id,
+                    detected_iface,
+                    file_name,
+                    sha,
+                    len(vins_seen),
+                    len(pts_seen),
+                    len(parsed),
+                    status,
+                    user["username"],
+                    now_str(),
+                    (
+                        f"隔离异常项 {len(quarantine_rows)} 条"
+                        if quarantine_rows
+                        else f"通过接口 [{detected_iface}] 自动校验入库"
+                    ),
+                    active_bl_id,
+                ),
+            )
+        else:
+            self.conn.execute(
+                """INSERT INTO upload_batches (id, object_id, interface_type, file_name, sha256, vin_count,
+                   point_count, record_count, status, uploaded_by, uploaded_at, notes)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    batch_id,
+                    object_id,
+                    detected_iface,
+                    file_name,
+                    sha,
+                    len(vins_seen),
+                    len(pts_seen),
+                    len(parsed),
+                    status,
+                    user["username"],
+                    now_str(),
+                    (
+                        f"隔离异常项 {len(quarantine_rows)} 条"
+                        if quarantine_rows
+                        else f"通过接口 [{detected_iface}] 自动校验入库"
+                    ),
+                ),
+            )
 
         self.conn.executemany(
             "INSERT INTO spatial_samples VALUES(?,?,?,?,?,?)",

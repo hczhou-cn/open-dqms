@@ -350,4 +350,6 @@ class SceneService:
             },
             "points": enriched_pts,
             "functional_dims": fds,
+            "process_events": self._events_for_samples(object_id, scoped_vins),
+            "active_baseline": self.get_active_baseline_brief(object_id),
         }

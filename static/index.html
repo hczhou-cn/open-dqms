@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/benchmark.css" />
   <link rel="stylesheet" href="/rules.css" />
   <link rel="stylesheet" href="/ai-workbench.css?v=2" />
+  <link rel="stylesheet" href="/metrology-advanced.css?v=1" />
   <link rel="stylesheet" href="/industrial-theme.css?v=1" />
   <style>
     .iface-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; margin-bottom: 14px; }
@@ -75,6 +76,9 @@
           <button class="nav-menu-item" data-view="view_spc"><span>多测点批量 SPC</span></button>
           <button class="nav-menu-item" data-view="view_funcdim"><span>自定义功能尺寸</span></button>
           <div class="nav-menu-sep"></div>
+          <button class="nav-menu-item" data-view="view_attribution"><span>跨工序定责与漂移预警</span></button>
+          <button class="nav-menu-item" data-view="view_msa"><span>测量系统分析 (MSA)</span></button>
+          <div class="nav-menu-sep"></div>
           <button class="nav-menu-item" data-view="view_rules"><span>报警规则中心</span></button>
           <button class="nav-menu-item" data-view="view_alerts">
             <span>尺寸预警管理看板</span>
@@ -94,6 +98,7 @@
         <div class="nav-menu">
           <button class="nav-menu-item" data-view="view_dictionary"><span>质量本体与数据字典</span></button>
           <button class="nav-menu-item" data-view="view_master"><span>测量对象主数据管理</span></button>
+          <button class="nav-menu-item" data-view="view_governance"><span>工艺事件与基线版本锁</span></button>
           <button class="nav-menu-item" data-view="view_upload">
             <span>测量文件上传与接口</span>
             <span class="nav-badge" id="navQuarantineBadge" style="background:#f59e0b;display:none">0</span>
@@ -215,6 +220,7 @@
           <div class="stage-header">
             <div class="breadcrumb" style="display:flex;align-items:center;gap:8px;min-width:60px;flex:1">
               <span id="breadcrumb3d" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">加载中...</span>
+              <button type="button" id="baseline3dBadge" class="baseline-header-pill" style="display:none" title="点击查看基线版本锁与规格指纹核验"></button>
             </div>
             <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
               <!-- 统一整合：最近台数 / 时间段 / 班次 / 指定 Last 1 样本筛选按钮 -->
@@ -299,6 +305,7 @@
               </div>
               <div class="insight-tabs" id="insightTabs">
                 <button class="insight-tab active" data-itab="drift">拐点漂移</button>
+                <button class="insight-tab" data-itab="forecast">趋势预警</button>
                 <button class="insight-tab" data-itab="symmetry">左右对称</button>
                 <button class="insight-tab" data-itab="shift">班次差异</button>
                 <button class="insight-tab" data-itab="covar">同源联动</button>
@@ -1053,6 +1060,126 @@
       </div>
     </section>
 
+    <!-- ==================== VIEW: 跨工序定责与漂移预警 (P0-2 & P1-4b) ==================== -->
+    <section id="view_attribution" class="view-pane">
+      <div class="watermark-layer" aria-hidden="true"></div>
+      <div class="scroll-pane">
+        <div class="ma-shell">
+          <div class="card" style="padding:0;overflow:hidden">
+            <div class="ma-subtabs" id="attrSubtabs">
+              <button type="button" class="ma-subtab active" data-subtab="bom">跨工序 BOM 树与误差贡献拆解</button>
+              <button type="button" class="ma-subtab" data-subtab="forecast">趋势漂移前瞻预警 (Drift Forecast)</button>
+            </div>
+          </div>
+
+          <div id="attrBomPane">
+            <div class="ma-grid-2">
+              <div class="card">
+                <div class="card-title" style="margin-bottom:8px">
+                  <span>整车 / 零件 BOM 装配结构树</span>
+                </div>
+                <div style="font-size:11.5px;color:#64748b;margin-bottom:8px">点击总成节点查看上游零件误差贡献拆解与定责依据</div>
+                <div id="bomTreeBody"></div>
+              </div>
+              <div id="bomAttrBody"></div>
+            </div>
+          </div>
+
+          <div id="attrForecastPane" style="display:none">
+            <div class="card" style="margin-bottom:10px">
+              <div class="toolbar-row" style="margin-bottom:0">
+                <b style="font-size:13px;color:#0f172a">趋势漂移前瞻预警</b>
+                <select id="fcObjSelect" class="select" style="min-width:260px"></select>
+                <button class="btn btn-sm btn-primary" id="btnRefreshForecast">重新外推计算</button>
+                <span style="font-size:11.5px;color:#64748b">基于加权线性回归 + EWMA 平滑，在测点触碰 USL / LSL 前提前估算剩余安全台数</span>
+              </div>
+            </div>
+            <div class="ma-kpi-strip" id="fcKpiRow" style="margin-bottom:10px"></div>
+            <div id="fcBody"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW: 测量系统分析 MSA / GR&R (P1-3) ==================== -->
+    <section id="view_msa" class="view-pane">
+      <div class="watermark-layer" aria-hidden="true"></div>
+      <div class="scroll-pane">
+        <div class="ma-shell">
+          <div class="card">
+            <div class="toolbar-row" style="margin-bottom:0;justify-content:space-between">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <b style="font-size:13.5px;color:#0f172a">测量系统分析 (MSA / GR&R 与双边偏倚核验)</b>
+                <select id="msaObjFilter" class="select" style="min-width:220px"></select>
+              </div>
+              <button class="btn btn-sm btn-primary" id="btnNewMsaStudy">+ 新建 MSA 研究</button>
+            </div>
+          </div>
+          <div class="ma-grid-2">
+            <div class="card">
+              <div class="card-title" style="margin-bottom:8px"><span>MSA 研究台账</span></div>
+              <div id="msaStudyList"></div>
+            </div>
+            <div id="msaDetailBody"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW: 工艺事件与基线版本锁 (P0-1 & P1-4a) ==================== -->
+    <section id="view_governance" class="view-pane">
+      <div class="watermark-layer" aria-hidden="true"></div>
+      <div class="scroll-pane">
+        <div class="ma-shell">
+          <div class="card" style="padding:0;overflow:hidden">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid #e2e8f0;gap:8px">
+              <div style="display:flex;align-items:center;gap:8px">
+                <b style="font-size:13px;color:#0f172a">测量对象</b>
+                <select id="govObjSelect" class="select" style="min-width:280px"></select>
+              </div>
+              <div class="ma-subtabs" id="govSubtabs" style="border-bottom:none;background:transparent;padding:0">
+                <button type="button" class="ma-subtab active" data-subtab="events">工艺 / 设备变更事件台账</button>
+                <button type="button" class="ma-subtab" data-subtab="baselines">基线版本锁 (Baseline Lock)</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="govEventsPane">
+            <div class="card">
+              <div class="card-title">
+                <span>工艺与设备变更事件记录（自动叠加至 3D 卡片 / 六合图 / 地毯图）</span>
+                <div style="display:flex;gap:6px;align-items:center">
+                  <select id="govEvtTypeFilter" class="select">
+                    <option value="ALL">全部事件类型</option>
+                    <option value="DIE_CHANGE">换模 / 模芯维护</option>
+                    <option value="COIL_BATCH">钢卷 / 材料换批</option>
+                    <option value="FIXTURE_ADJUST">夹具 / 定位销调整</option>
+                    <option value="ELECTRODE_DRESS">焊枪电极修磨 / 更换</option>
+                    <option value="PM_MAINT">设备保养 / 标定</option>
+                    <option value="PROCESS_PARAM">工艺参数调整</option>
+                    <option value="SUPPLIER_LOT">外协件换批</option>
+                    <option value="OTHER">其他现场变更</option>
+                  </select>
+                  <button class="btn btn-sm btn-primary" id="btnOpenAddEvent">+ 登记工艺事件</button>
+                </div>
+              </div>
+              <div id="govEventsBody"></div>
+            </div>
+          </div>
+
+          <div id="govBaselinesPane" style="display:none">
+            <div class="card">
+              <div class="card-title">
+                <span>评价基线版本锁（绑定 CAD 数模 + 测点名义/公差 + 功能尺寸公式 SHA-256 指纹）</span>
+                <button class="btn btn-sm btn-primary" id="btnOpenLockBaseline">+ 冻结新基线快照</button>
+              </div>
+              <div id="govBaselinesBody"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- ==================== VIEW: 尺寸质量分析工作台 ==================== -->
     <section id="view_ai" class="view-pane">
       <div class="ai-wb-grid">
@@ -1305,7 +1432,8 @@
   <script src="/cockpit.js"></script>
   <script src="/benchmark.js"></script>
   <script src="/rules.js"></script>
+  <script src="/metrology-advanced.js?v=1"></script>
   <script src="/ai-workbench.js?v=2"></script>
-  <script src="/app.js?v=17"></script>
+  <script src="/app.js?v=18"></script>
 </body>
 </html>

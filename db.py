@@ -328,7 +328,7 @@ CREATE TABLE IF NOT EXISTS viewpoint_bookmarks (
 """
 
 
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 12
 
 
 def backup_database(path: Path, destination: Path) -> None:
@@ -778,6 +778,105 @@ def _install_v11(conn: sqlite3.Connection) -> None:
     conn.execute("PRAGMA user_version=11")
 
 
+def _install_v12(conn: sqlite3.Connection, seed_demo: bool = False) -> None:
+    """Upgrade v11 -> v12: Process Events, BOM Attribution, MSA Studies, and Baseline Lock."""
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS process_events (
+            id TEXT PRIMARY KEY,
+            object_id TEXT NOT NULL REFERENCES org_objects(id) ON DELETE CASCADE,
+            event_type TEXT NOT NULL CHECK (event_type IN (
+                'DIE_CHANGE', 'COIL_BATCH', 'FIXTURE_ADJUST', 'ELECTRODE_DRESS',
+                'PM_MAINT', 'PROCESS_PARAM', 'SUPPLIER_LOT', 'OTHER'
+            )),
+            title TEXT NOT NULL,
+            event_time TEXT NOT NULL,
+            vin TEXT NOT NULL DEFAULT '',
+            area TEXT NOT NULL DEFAULT '',
+            station_code TEXT NOT NULL DEFAULT '',
+            description TEXT NOT NULL DEFAULT '',
+            operator TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+    """)
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_process_events_obj_time ON process_events(object_id, event_time)")
+
+    obj_cols = {r[1] for r in conn.execute("PRAGMA table_info(org_objects)")}
+    if "parent_object_id" not in obj_cols:
+        conn.execute("ALTER TABLE org_objects ADD COLUMN parent_object_id TEXT NOT NULL DEFAULT ''")
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS bom_feature_links (
+            id TEXT PRIMARY KEY,
+            parent_object_id TEXT NOT NULL REFERENCES org_objects(id) ON DELETE CASCADE,
+            parent_point_id TEXT NOT NULL,
+            child_object_id TEXT NOT NULL REFERENCES org_objects(id) ON DELETE CASCADE,
+            child_point_id TEXT NOT NULL,
+            relation_type TEXT NOT NULL DEFAULT 'DIRECT_TRANSFER' CHECK (relation_type IN (
+                'DIRECT_TRANSFER', 'DATUM_RPS', 'STACKUP', 'MATING_GAP'
+            )),
+            weight_hint REAL NOT NULL DEFAULT 1.0,
+            notes TEXT NOT NULL DEFAULT '',
+            created_by TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            UNIQUE(parent_object_id, parent_point_id, child_object_id, child_point_id)
+        )
+    """)
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_bom_links_parent ON bom_feature_links(parent_object_id, parent_point_id)")
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS msa_studies (
+            id TEXT PRIMARY KEY,
+            object_id TEXT NOT NULL REFERENCES org_objects(id) ON DELETE CASCADE,
+            point_id TEXT NOT NULL DEFAULT '',
+            point_code TEXT NOT NULL DEFAULT '',
+            study_type TEXT NOT NULL CHECK (study_type IN ('GRR', 'BILATERAL_BIAS')),
+            title TEXT NOT NULL,
+            tolerance_span REAL NOT NULL DEFAULT 1.6,
+            unit TEXT NOT NULL DEFAULT 'mm',
+            raw_data_json TEXT NOT NULL,
+            result_json TEXT NOT NULL,
+            verdict TEXT NOT NULL CHECK (verdict IN ('PASS', 'MARGINAL', 'FAIL')),
+            created_by TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+    """)
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_msa_studies_obj ON msa_studies(object_id, created_at DESC)")
+
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS baseline_snapshots (
+            id TEXT PRIMARY KEY,
+            object_id TEXT NOT NULL REFERENCES org_objects(id) ON DELETE CASCADE,
+            baseline_code TEXT NOT NULL,
+            title TEXT NOT NULL,
+            cad_model_id TEXT NOT NULL DEFAULT '',
+            cad_version TEXT NOT NULL DEFAULT '',
+            point_count INTEGER NOT NULL DEFAULT 0,
+            fd_count INTEGER NOT NULL DEFAULT 0,
+            spec_hash TEXT NOT NULL,
+            snapshot_json TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'LOCKED' CHECK (status IN ('LOCKED', 'SUPERSEDED')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_by TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            UNIQUE(object_id, baseline_code)
+        )
+    """)
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_baseline_obj ON baseline_snapshots(object_id, created_at DESC)")
+
+    batch_cols = {r[1] for r in conn.execute("PRAGMA table_info(upload_batches)")}
+    if "baseline_id" not in batch_cols:
+        conn.execute("ALTER TABLE upload_batches ADD COLUMN baseline_id TEXT NOT NULL DEFAULT ''")
+
+    has_demo_obj = conn.execute(
+        "SELECT 1 FROM org_objects WHERE id IN ('obj_biw_cmm', 'obj_fvs_ext', 'obj_casting_arch') LIMIT 1"
+    ).fetchone()
+    if seed_demo or has_demo_obj:
+        from metrology_advanced import seed_demo_v12
+        seed_demo_v12(conn)
+
+    conn.execute("PRAGMA user_version=12")
+
+
 def init_db(db_path: Path, seed: bool = False) -> sqlite3.Connection:
     conn = get_connection(db_path)
     try:
@@ -832,9 +931,12 @@ def init_db(db_path: Path, seed: bool = False) -> sqlite3.Connection:
         if version >= 10:
             if "ontology_links" not in tables:
                 raise RuntimeError("质量本体关系表结构缺失，原库已保留")
-        if version == SCHEMA_VERSION:
+        if version >= 11:
             if not {"ai_settings", "ai_sessions", "ai_messages"} <= tables:
-                raise RuntimeError("AI 工作台表结构缺失，原库已保留")
+                raise RuntimeError("辅助分析工作台表结构缺失，原库已保留")
+        if version == SCHEMA_VERSION:
+            if not {"process_events", "bom_feature_links", "msa_studies", "baseline_snapshots"} <= tables:
+                raise RuntimeError("工艺事件、定责或MSA基线表结构缺失，原库已保留")
             conn.execute("PRAGMA journal_mode = WAL")
             return conn
         if tables:
@@ -885,6 +987,8 @@ def init_db(db_path: Path, seed: bool = False) -> sqlite3.Connection:
             _install_v10(conn)
         if version < 11:
             _install_v11(conn)
+        if version < 12:
+            _install_v12(conn, seed_demo=bool(seed and not tables))
         if conn.execute("PRAGMA foreign_key_check").fetchone():
             raise RuntimeError("数据库升级外键检查未通过，已回滚")
         conn.commit()
